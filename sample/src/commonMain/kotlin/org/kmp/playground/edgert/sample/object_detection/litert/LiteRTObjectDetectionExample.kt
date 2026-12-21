@@ -6,7 +6,7 @@ import edgertlib.sample.generated.resources.Res
 import edgertlib.sample.generated.resources.example_model_input
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.imageResource
-import org.kmp.playground.edgert.kflite.*
+import org.kmp.playground.edgert.edgert.*
 import org.kmp.playground.edgert.interpreter.*
 import org.kmp.playground.edgert.model.*
 import org.kmp.playground.edgert.delegation.*

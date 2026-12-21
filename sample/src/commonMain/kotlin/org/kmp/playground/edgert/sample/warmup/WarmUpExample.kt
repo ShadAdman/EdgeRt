@@ -1,15 +1,15 @@
-package org.kmp.playground.kflite.sample.warmup
+package org.kmp.playground.edgert.sample.warmup
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import kflitelib.sample.generated.resources.Res
-import kflitelib.sample.generated.resources.example_model_input
+import edgertlib.sample.generated.resources.Res
+import edgertlib.sample.generated.resources.example_model_input
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.imageResource
-import org.kmp.playground.kflite.interpreter.*
-import org.kmp.playground.kflite.kflite.*
-import org.kmp.playground.kflite.model.*
-import org.kmp.playground.kflite.preprocessing.image.*
+import org.kmp.playground.edgert.edgert.*
+import org.kmp.playground.edgert.interpreter.*
+import org.kmp.playground.edgert.model.*
+import org.kmp.playground.edgert.preprocessing.image.*
 
 @Composable
 fun WarmUpModelWithImageSample() {
@@ -18,8 +18,8 @@ fun WarmUpModelWithImageSample() {
     val inputImageSize = 448
     
     scope.launch {
-        Kflite.init(
-            modelSource = KFliteModel.fromResource("composeResources/kflitelib.sample.generated.resources/files/efficientdet-lite2.tflite"),
+        EdgeRt.init(
+            modelSource = EdgeRtModel.fromResource("composeResources/edgertlib.sample.generated.resources/files/efficientdet-lite2.tflite"),
             options = InterpreterOptions(runtime = RuntimeType.LITERT)
         )
 
@@ -27,7 +27,7 @@ fun WarmUpModelWithImageSample() {
         val inputBuffer = inputImage.imageToScaledByteBuffer(inputImageSize, inputImageSize, modelInputSize)
 
         // Warm up with 5 iterations using the actual image data
-        Kflite.warmUp(
+        EdgeRt.warmUp(
             config = WarmUpConfig(
                 iterations = 5,
                 inputProvider = ImageInputProvider(inputBuffer),
@@ -44,12 +44,12 @@ fun WakeupModelWithImageSample() {
     val scope = rememberCoroutineScope()
 
     scope.launch {
-        Kflite.init(
-            modelSource = KFliteModel.fromResource("composeResources/kflitelib.sample.generated.resources/files/efficientdet-lite2.tflite"),
+        EdgeRt.init(
+            modelSource = EdgeRtModel.fromResource("composeResources/edgertlib.sample.generated.resources/files/efficientdet-lite2.tflite"),
             options = InterpreterOptions(runtime = RuntimeType.TFLITE)
         )
         // Wake up triggers delegate initialization and pre-touches tensors
-        Kflite.wakeUp()
+        EdgeRt.wakeUp()
 
         println("Model woken up!")
     }
