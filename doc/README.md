@@ -25,7 +25,7 @@ Run the following command to start a development server:
 
 The documentation is organized into sections:
 - **Intro**: General overview and installation.
-- **Runtimes**: Details on TFLite and LiteRT support.
+- **Runtimes**: Details on TFLite, LiteRT, ExecuTorch, and SKaiNET support.
 - **Postprocessing**: Guides on Reshaping and Normalization.
 - **Preprocessing**: Image preparation guides.
 

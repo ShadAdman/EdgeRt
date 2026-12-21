@@ -19,9 +19,10 @@ Key features:
 
 - Works with Compose Multiplatform `composeResources`
 - No more 16kb issues on Android
-- Ability to switch between TFLite, LiteRT, and ExecuTorch runtimes
+- Ability to switch between TFLite, LiteRT, ExecuTorch, and SKaiNET runtimes
 - Official support for **ExecuTorch** (PyTorch Mobile is deprecated and replaced by ExecuTorch)
 [How to convert LLM to ExecuTorch (.pte) format](https://github.com/pytorch/executorch#quick-start)
+- Support for **SKaiNET** ([SKaiNET-developers/skainet](https://github.com/SKaiNET-developers/skainet)) — pure Kotlin Multiplatform ONNX execution on Android, `iosArm64`, and `iosSimulatorArm64` (`iosX64` is not supported)
 - Supports model normalization (`YOLO`, `COCO`, `PascalVOC`, `TF formats`) via the `postprocessing` module
 - Supports reshaping model output via `postprocessing` module
 - Enable/Disable
@@ -38,6 +39,8 @@ Key features:
 
 
 [For a Compose example to run with LiteRT checkout here](https://github.com/ShadAdman/kflite-sample/blob/fc6bf39ce51928ee2e89480ad31b441fba9c296f/composeApp/src/commonMain/kotlin/org/kmp/playground/kflite/sample/RunModelWithInputImageExample.kt#L17)
+
+[For a Compose example to run with SKaiNET checkout here](sample/src/commonMain/kotlin/org/kmp/playground/edgert/sample/skainet/SkainetExample.kt)
 
 [For a Live Detection example checkout the kamera library](https://github.com/Kashif-E/Kamera/blob/main/Sample/src/mobileMain/kotlin/org/company/app/Util.mobile.kt)
 

@@ -11,24 +11,30 @@ import kotlinx.cinterop.*
 import platform.Foundation.NSData
 
 
+internal interface PlatformInterpreterWrapper {
+    val inputTensorCount: Int
+    val outputTensorCount: Int
+    fun getInputTensor(index: Int): Tensor
+    fun getOutputTensor(index: Int): Tensor
+    fun resizeInput(index: Int, shape: IntArray)
+    fun run(inputs: List<Any>, outputs: Map<Int, Any>)
+    fun getMetadata(): ModelMetadata
+    fun close()
+}
+
+internal expect fun createSkainetInterpreterWrapper(
+    modelSource: ModelSource,
+    options: InterpreterOptions
+): PlatformInterpreterWrapper
+
 @OptIn(ExperimentalForeignApi::class)
 actual class Interpreter actual constructor(modelSource: ModelSource, options: InterpreterOptions) {
-
-    private interface PlatformInterpreterWrapper {
-        val inputTensorCount: Int
-        val outputTensorCount: Int
-        fun getInputTensor(index: Int): Tensor
-        fun getOutputTensor(index: Int): Tensor
-        fun resizeInput(index: Int, shape: IntArray)
-        fun run(inputs: List<Any>, outputs: Map<Int, Any>)
-        fun getMetadata(): ModelMetadata
-        fun close()
-    }
 
     private val wrapper: PlatformInterpreterWrapper = when (options.runtime) {
         RuntimeType.TFLITE -> TFLiteInterpreterWrapper(modelSource, options)
         RuntimeType.LITERT -> LiteRTInterpreterWrapper(modelSource, options)
         RuntimeType.EXECUTORCH -> ExecuTorchInterpreterWrapper(modelSource, options)
+        RuntimeType.SKAINET -> createSkainetInterpreterWrapper(modelSource, options)
     }
 
     actual constructor(model: ByteArray, options: InterpreterOptions) : this(ByteArraySource(model), options)

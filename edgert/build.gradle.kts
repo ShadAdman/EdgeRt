@@ -19,6 +19,18 @@ kotlin {
 
     iosX64(); iosArm64(); iosSimulatorArm64()
 
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("ios") {
+                group("iosSkainet") {
+                    withIosArm64()
+                    withIosSimulatorArm64()
+                }
+            }
+        }
+    }
+
     cocoapods {
         summary = "Core abstractions and native dependencies for EdgeRt"
         homepage = "https://github.com/ShadAdman/edgert"
@@ -59,7 +71,21 @@ kotlin {
                 exclude(group = "com.google.ai.edge.litert", module = "litert-api")
             }
             implementation(libs.executorch)
+            implementation(libs.skainet.lang.core)
+            implementation(libs.skainet.backend.cpu)
+            implementation(libs.skainet.compile.dag)
+            implementation(libs.skainet.io.onnx)
+            implementation(libs.pbandk.runtime)
             implementation(libs.androidx.startup)
+        }
+        val iosSkainetMain by getting {
+            dependencies {
+                implementation(libs.skainet.lang.core)
+                implementation(libs.skainet.backend.cpu)
+                implementation(libs.skainet.compile.dag)
+                implementation(libs.skainet.io.onnx)
+                implementation(libs.pbandk.runtime)
+            }
         }
     }
 }

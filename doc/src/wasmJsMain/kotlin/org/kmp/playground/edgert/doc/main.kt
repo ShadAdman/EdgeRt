@@ -39,6 +39,7 @@ sealed class NavItem(val title: String, val icon: ImageVector) {
     data object TFLite : NavItem("TFLite Runtime", Icons.Default.Settings)
     data object LiteRT : NavItem("LiteRT Runtime", Icons.Default.Bolt)
     data object ExecuTorch : NavItem("ExecuTorch Runtime", Icons.Default.Star)
+    data object SKaiNET : NavItem("SKaiNET Runtime", Icons.Default.Memory)
     data object PreparingOutput : NavItem("Preparing Output", Icons.AutoMirrored.Filled.ArrowBack)
     data object WarmingUp : NavItem("Warming Up", Icons.Default.Refresh)
     
@@ -114,6 +115,7 @@ fun LazySidebarContent(selectedItem: NavItem, onItemSelected: (NavItem) -> Unit)
         SidebarItem(NavItem.TFLite, selectedItem == NavItem.TFLite) { onItemSelected(NavItem.TFLite) }
         SidebarItem(NavItem.LiteRT, selectedItem == NavItem.LiteRT) { onItemSelected(NavItem.LiteRT) }
         SidebarItem(NavItem.ExecuTorch, selectedItem == NavItem.ExecuTorch) { onItemSelected(NavItem.ExecuTorch) }
+        SidebarItem(NavItem.SKaiNET, selectedItem == NavItem.SKaiNET) { onItemSelected(NavItem.SKaiNET) }
         SidebarItem(NavItem.PreparingOutput, selectedItem == NavItem.PreparingOutput) { onItemSelected(NavItem.PreparingOutput) }
         SidebarItem(NavItem.WarmingUp, selectedItem == NavItem.WarmingUp) { onItemSelected(NavItem.WarmingUp) }
 
@@ -203,6 +205,12 @@ fun ContentArea(item: NavItem) {
                 whenToUse = "Use ExecuTorch for running PyTorch models natively on mobile devices with optimal performance. It is the recommended path for all new PyTorch-based mobile applications.",
                 howToUse = "To use ExecuTorch, initialize EdgeRt with `RuntimeType.EXECUTORCH` and provide a `.pte` model file. Learn more at [executorch.ai](https://executorch.ai/)\n\nFor converting LLMs to ExecuTorch format, refer to the [Quick Start Guide](https://github.com/pytorch/executorch#quick-start):\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.EXECUTORCH)\nEdgeRt.init(modelSource, options)\n```"
             )
+            is NavItem.SKaiNET -> DetailPage(
+                title = "SKaiNET Runtime",
+                what = "SKaiNET is a pure Kotlin Multiplatform AI engine and tensor runtime. EdgeRt integrates SKaiNET's ONNX importer and CPU compute graph executor to run `.onnx` models without native C++ runtime wrappers.",
+                whenToUse = "Choose SKaiNET when you want to run ONNX models with a Kotlin-native execution backend on Android, iosArm64, and iosSimulatorArm64. Note: `iosX64` (Intel Simulator) is not supported by SKaiNET artifacts.",
+                howToUse = "Initialize EdgeRt with `RuntimeType.SKAINET` and pass an `.onnx` model source. Learn more at [github.com/SKaiNET-developers/skainet](https://github.com/SKaiNET-developers/skainet):\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.SKAINET)\nEdgeRt.init(EdgeRtModel.fromResource(\"files/model.onnx\"), options)\n\nval metadata = EdgeRt.getMetadata()\nEdgeRt.run(\n    inputs = listOf(inputFloatArray),\n    outputs = mapOf(0 to outputFloatArray)\n)\nEdgeRt.close()\n```"
+            )
             is NavItem.PreparingOutput -> DetailPage(
                 title = "Preparing Output",
                 what = "Model outputs are raw multidimensional arrays. To read results, you must provide a pre-allocated container (like a FloatArray or Nested Array) that perfectly matches the model's output tensor shape.",
@@ -272,8 +280,9 @@ fun IntroPage() {
         SectionHeader("Features")
         BulletPoint("Native performance with unified KMP API")
         BulletPoint("No more 16kb issues on Android")
-        BulletPoint("Switch runtimes between TFLite, LiteRT and ExecuTorch")
+        BulletPoint("Switch runtimes between TFLite, LiteRT, ExecuTorch and SKaiNET")
         BulletPoint("Official ExecuTorch support (PyTorch Mobile successor)")
+        BulletPoint("Pure Kotlin Multiplatform ONNX execution via SKaiNET")
         BulletPoint("Built-in Preprocessing (Image scaling/normalization)")
         BulletPoint("Built-in Postprocessing (Reshaping, Box normalization, NMS)")
         BulletPoint("Hardware acceleration support (GPU, NNAPI, Metal, CoreML)")
