@@ -92,7 +92,7 @@ fun DocApp() {
 fun Sidebar(selectedItem: NavItem, onItemSelected: (NavItem) -> Unit) {
     Column(modifier = Modifier.fillMaxSize().padding(vertical = 24.dp)) {
         Text(
-            "EdgeRt Documentation",
+            "edgert Documentation",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
@@ -203,19 +203,19 @@ fun ContentArea(item: NavItem) {
                 title = "ExecuTorch Runtime",
                 what = "ExecuTorch is the official on-device runtime for PyTorch. It is designed to provide high-performance and efficient execution of PyTorch models on edge devices including mobile, embedded, and wearables. **Note: PyTorch Mobile is now deprecated and replaced by ExecuTorch.**",
                 whenToUse = "Use ExecuTorch for running PyTorch models natively on mobile devices with optimal performance. It is the recommended path for all new PyTorch-based mobile applications.",
-                howToUse = "To use ExecuTorch, initialize EdgeRt with `RuntimeType.EXECUTORCH` and provide a `.pte` model file. Learn more at [executorch.ai](https://executorch.ai/)\n\nFor converting LLMs to ExecuTorch format, refer to the [Quick Start Guide](https://github.com/pytorch/executorch#quick-start):\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.EXECUTORCH)\nEdgeRt.init(modelSource, options)\n```"
+                howToUse = "To use ExecuTorch, initialize edgert with `RuntimeType.EXECUTORCH` and provide a `.pte` model file. Learn more at [executorch.ai](https://executorch.ai/)\n\nFor converting LLMs to ExecuTorch format, refer to the [Quick Start Guide](https://github.com/pytorch/executorch#quick-start):\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.EXECUTORCH)\nedgert.init(modelSource, options)\n```"
             )
             is NavItem.SKaiNET -> DetailPage(
                 title = "SKaiNET Runtime",
-                what = "SKaiNET is a pure Kotlin Multiplatform AI engine and tensor runtime. EdgeRt integrates SKaiNET's ONNX importer and CPU compute graph executor to run `.onnx` models without native C++ runtime wrappers.",
+                what = "SKaiNET is a pure Kotlin Multiplatform AI engine and tensor runtime. edgert integrates SKaiNET's ONNX importer and CPU compute graph executor to run `.onnx` models without native C++ runtime wrappers.",
                 whenToUse = "Choose SKaiNET when you want to run ONNX models with a Kotlin-native execution backend on Android, iosArm64, and iosSimulatorArm64. Note: `iosX64` (Intel Simulator) is not supported by SKaiNET artifacts.",
-                howToUse = "Initialize EdgeRt with `RuntimeType.SKAINET` and pass an `.onnx` model source. Learn more at [github.com/SKaiNET-developers/skainet](https://github.com/SKaiNET-developers/skainet):\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.SKAINET)\nEdgeRt.init(EdgeRtModel.fromResource(\"files/model.onnx\"), options)\n\nval metadata = EdgeRt.getMetadata()\nEdgeRt.run(\n    inputs = listOf(inputFloatArray),\n    outputs = mapOf(0 to outputFloatArray)\n)\nEdgeRt.close()\n```"
+                howToUse = "Initialize edgert with `RuntimeType.SKAINET` and pass an `.onnx` model source. Learn more at [github.com/SKaiNET-developers/skainet](https://github.com/SKaiNET-developers/skainet):\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.SKAINET)\nedgert.init(EdgeRtModel.fromResource(\"files/model.onnx\"), options)\n\nval metadata = edgert.getMetadata()\nedgert.run(\n    inputs = listOf(inputFloatArray),\n    outputs = mapOf(0 to outputFloatArray)\n)\nedgert.close()\n```"
             )
             is NavItem.PreparingOutput -> DetailPage(
                 title = "Preparing Output",
                 what = "Model outputs are raw multidimensional arrays. To read results, you must provide a pre-allocated container (like a FloatArray or Nested Array) that perfectly matches the model's output tensor shape.",
                 whenToUse = "Every time you run inference, you need to provide containers for the model to fill with its predictions.",
-                howToUse = "Define a container matching the output shape (e.g., [1, 25, 4] for 25 boxes):\n\n```kotlin\nval outputContainer = Array(1) { \n    Array(25) { FloatArray(4) }\n}\n\nEdgeRt.run(\n    inputs = listOf(inputImage),\n    outputs = mapOf(0 to outputContainer)\n)\n\n// Access detection results\nval firstBox = outputContainer[0][0]\n```"
+                howToUse = "Define a container matching the output shape (e.g., [1, 25, 4] for 25 boxes):\n\n```kotlin\nval outputContainer = Array(1) { \n    Array(25) { FloatArray(4) }\n}\n\nedgert.run(\n    inputs = listOf(inputImage),\n    outputs = mapOf(0 to outputContainer)\n)\n\n// Access detection results\nval firstBox = outputContainer[0][0]\n```"
             )
             is NavItem.WarmingUp -> WarmingUpPage()
             is NavItem.PostProcessing.Reshaping -> DetailPage(
@@ -245,7 +245,7 @@ fun ContentArea(item: NavItem) {
 @Composable
 fun IntroPage() {
     Column {
-        Text("EdgeRt", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+        Text("edgert", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
         Text(
             "Kotlin Multiplatform ML Runtime",
             style = MaterialTheme.typography.headlineSmall,
@@ -261,7 +261,7 @@ fun IntroPage() {
         ) {
             Image(
                 painter = painterResource(Res.drawable.edgert),
-                contentDescription = "EdgeRt Poster",
+                contentDescription = "edgert Poster",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit
             )
@@ -271,7 +271,7 @@ fun IntroPage() {
         
         SectionHeader("About")
         Text(
-            "`EdgeRt` runs ML models (TensorFlow, PyTorch, JAX) on mobile devices using Kotlin Multiplatform. It abstracts platform-specific complexities (JNI on Android, C-API on iOS) behind a unified, high-performance API.",
+            "`edgert` runs ML models (TensorFlow, PyTorch, JAX) on mobile devices using Kotlin Multiplatform. It abstracts platform-specific complexities (JNI on Android, C-API on iOS) behind a unified, high-performance API.",
             style = MaterialTheme.typography.bodyLarge
         )
 
@@ -327,7 +327,7 @@ fun WarmingUpPage() {
 
         DetailSection(
             header = "2. Warm Up",
-            content = "Performs full 'dry runs' of the model using dummy data. This ensures all execution paths and memory caches are fully primed. It increases the 'first impression' of your app by ensuring the very first real inference is as fast as the hundredth.\n\n```kotlin\nval config = WarmUpConfig(iterations = 5)\nEdgeRt.warmUp(config)\n```",
+            content = "Performs full 'dry runs' of the model using dummy data. This ensures all execution paths and memory caches are fully primed. It increases the 'first impression' of your app by ensuring the very first real inference is as fast as the hundredth.\n\n```kotlin\nval config = WarmUpConfig(iterations = 5)\nedgert.warmUp(config)\n```",
             isCode = true
         )
     }
