@@ -67,7 +67,6 @@ Instead of forcing you to convert every model (or pull in a different library fo
 Include the required dependencies in your shared `commonMain.dependencies`. You can choose only what you need:
 
 ``` gradle
-val version = "3.4.0-alpha"
 implementation("io.github.shadadman:edgert-core:$version")
 implementation("io.github.shadadman:edgert-preprocessing:$version")
 implementation("io.github.shadadman:edgert-postprocessing:$version")
