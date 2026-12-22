@@ -72,7 +72,7 @@ implementation("io.github.shadadman:edgert-preprocessing:$version")
 implementation("io.github.shadadman:edgert-postprocessing:$version")
 ```
 
-#### Configure for iOS (Using SPM should remove this necesserity)
+#### Configure for iOS (only for tflite & litert) (Using SPM should remove this necesserity)
 
 Since KMP doesn’t automatically include CocoaPods dependencies in the consumer's `iosApp`, you need to manually add TensorFlow
 Lite for iOS.
@@ -81,7 +81,7 @@ Create a `Podfile` inside your `iosApp` with following pods:
 ```
 target 'iosApp' do
   use_frameworks!
-  platform :ios, '16.0'
+  platform :ios, '17.0'
   pod 'TensorFlowLiteObjC'
   pod 'TensorFlowLiteObjC/Metal'
   pod 'TensorFlowLiteObjC/CoreML'
