@@ -6,12 +6,12 @@
 
 ## About
 
-`kflite` runs ml models such as TensorFlow, PyTorch, and JAX models on mobile device (support for all edge devices is the goal) with help of Kotlin Multiplatform.
+`EdgeRt` runs ml models such as TensorFlow, PyTorch, and JAX models on mobile device (support for all edge devices is the goal) with help of Kotlin Multiplatform.
 It abstracts platform differences, and manages model loading, tensor creation, and inference through
 a unified API without any performance change & completely native. 
 
-`kflite` is now split into 4 main artifacts for better flexibility:
-- **`kflite`**: The main runtime and model management.
+`EdgeRt` is now split into 4 main artifacts for better flexibility:
+- **`edgert`**: The main runtime and model management.
 - **`preprocessing`**: Image preprocessing utilities (Audio and Text coming soon).
 - **`postprocessing`**: NMS, COCO helpers, and image normalization.
 
@@ -68,9 +68,9 @@ Include the required dependencies in your shared `commonMain.dependencies`. You 
 
 ``` gradle
 val version = "3.4.0-alpha"
-implementation("io.github.shadadman:kflite-core:$version")
-implementation("io.github.shadadman:kflite-preprocessing:$version")
-implementation("io.github.shadadman:kflite-postprocessing:$version")
+implementation("io.github.shadadman:edgert-core:$version")
+implementation("io.github.shadadman:edgert-preprocessing:$version")
+implementation("io.github.shadadman:edgert-postprocessing:$version")
 ```
 
 #### Configure for iOS (Using SPM should remove this necesserity)
@@ -94,18 +94,18 @@ end
 ### Step 1 - Place the model
 
 Put your `.tflite` model file in `composeResources/files`
-You can view an example model placement on [Kflite Sample](https://github.com/shadmanadman/kflite-sample/tree/main/composeApp/src/commonMain/composeResources/files).
+You can view an example model placement on [EdgeRt Sample](https://github.com/shadmanadman/kflite-sample/tree/main/composeApp/src/commonMain/composeResources/files).
 
-kflite uses `Compose Resources` to manage assets in a platform independent way.Your model becomes
+EdgeRt uses `Compose Resources` to manage assets in a platform independent way.Your model becomes
 available to all targets by converting it into a byte array.
 
 ### Step 2 - init the model
 
-`kflite` can be used via a global singleton (`Kflite`) for simple use cases or by instantiating a Class (`KfliteClass`) when you need to manage multiple models simultaneously or control their lifecycles independently.
+`EdgeRt` can be used via a global singleton (`EdgeRt`) for simple use cases or by instantiating a Class (`EdgeRtClass`) when you need to manage multiple models simultaneously or control their lifecycles independently.
 
 #### Load from Bytes (Standard)
 ``` kotlin
-Kflite.init(
+EdgeRt.init(
     model = Res.readBytes("files/efficientdet-lite2.tflite"),
     options = InterpreterOptions(...)
 )
@@ -115,8 +115,8 @@ Kflite.init(
 To avoid reading large models into memory, you can load them directly from a file path. This uses memory-mapping on Android/JVM and native file-based loading on iOS.
 
 ``` kotlin
-Kflite.init(
-    modelSource = KFliteModel.fromFile(modelPath),
+EdgeRt.init(
+    modelSource = EdgeRtModel.fromFile(modelPath),
     options = InterpreterOptions(...)
 )
 ```
@@ -137,7 +137,7 @@ Kflite.init(
 
 ### Step 3 - Prepare the input data
 
-Kflite works with direct `ByteBuffer` as input, so you can feed preprocessed inputs or tensors
+EdgeRt works with direct `ByteBuffer` as input, so you can feed preprocessed inputs or tensors
 directly.</br>
 
 
@@ -160,10 +160,10 @@ image height and the pixel size.
 > If you know the amount of each shape, just hard code them in a const, since each shape is constant.
 
 ``` kotlin
-val pixcelSize = Kflite.getInputTensor(0).shape[0] = 1
-val inputImageWidth = Kflite.getInputTensor(0).shape[1] = 448
-val inputImageHeight = Kflite.getInputTensor(0).shape[2] = 448
-val floatTypeSize = Kflite.getInputTensor(0).shape[3] = 3
+val pixcelSize = EdgeRt.getInputTensor(0).shape[0] = 1
+val inputImageWidth = EdgeRt.getInputTensor(0).shape[1] = 448
+val inputImageHeight = EdgeRt.getInputTensor(0).shape[2] = 448
+val floatTypeSize = EdgeRt.getInputTensor(0).shape[3] = 3
 ```
 
 Calculate the input size.This will be used to allocate the size of input data.
@@ -212,9 +212,9 @@ Our example model has 3 shape. The batch size (number of input), number of resul
 > If you know the amount of each shape, just hard code them in a const, since each shape is constant.
 
 ``` kotlin
-val batchSize = Kflite.getOutputTensor(0).shape[0] = 1
-val numberOfResults = Kflite.getOutputTensor(0).shape[1] = 25
-val detailsPerResult = Kflite.getOutputTensor(0).shape[2] = 4
+val batchSize = EdgeRt.getOutputTensor(0).shape[0] = 1
+val numberOfResults = EdgeRt.getOutputTensor(0).shape[1] = 25
+val detailsPerResult = EdgeRt.getOutputTensor(0).shape[2] = 4
 ```
 
 We then create a matrix to hold the model output.
@@ -234,7 +234,7 @@ val modelOutputContainer = Array(batchSize) {
 
 ### Step 5 - Running the model:
 
-[`Kflite.run()`](https://github.com/shadmanadman/kflite-sample/blob/8cb1175576a2b3dcf7bd30d400528c5a38e92714/composeApp/src/commonMain/kotlin/org/kmp/playground/kflite/sample/RunModelWithInputImageExample.kt#L51) performs inference on the model. You feed it the inputs and provide a container for
+[`EdgeRt.run()`](https://github.com/shadmanadman/kflite-sample/blob/8cb1175576a2b3dcf7bd30d400528c5a38e92714/composeApp/src/commonMain/kotlin/org/kmp/playground/kflite/sample/RunModelWithInputImageExample.kt#L51) performs inference on the model. You feed it the inputs and provide a container for
 outputs, and it returns predictions, detections, or classifications depending on your model type.
 
 > [!IMPORTANT]
@@ -246,7 +246,7 @@ outputs, and it returns predictions, detections, or classifications depending on
 If your model supports multiple input/output, add them to the list. The example model supports only one input and one output.
 
 ``` kotlin
-Kflite.run(
+EdgeRt.run(
     inputs = listOf(inputImage), // The input made in step 3
     outputs = mapOf(Pair(0,modelOutputContainer)) // the output prepared in step 4
 )
@@ -258,7 +258,7 @@ Once inference is complete, you call `close()` to free up resources and safely r
 interpreter to avoid memory leaks.
 
 ``` kotlin
-Kflite.close()
+EdgeRt.close()
 ```
 
 ## Normalizing Model Output
@@ -303,7 +303,7 @@ val normalizedBox = Normalization(
 ## Licence
 
 ```
-Copyright (c) 2025 kflite
+Copyright (c) 2025 EdgeRt
 
 Permission to use, copy, modify, and/or distribute this software for any purpose
 with or without fee is hereby granted.

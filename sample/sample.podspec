@@ -1,11 +1,11 @@
 Pod::Spec.new do |spec|
     spec.name                     = 'sample'
     spec.version                  = '1.0'
-    spec.homepage                 = 'https://github.com/ShadAdman/kflite'
+    spec.homepage                 = 'https://github.com/ShadAdman/edgert'
     spec.source                   = { :http=> ''}
     spec.authors                  = ''
     spec.license                  = ''
-    spec.summary                  = 'KFlite Sample'
+    spec.summary                  = 'EdgeRt Sample'
     spec.vendored_frameworks      = 'build/cocoapods/framework/sample.framework'
     spec.libraries                = 'c++'
     spec.ios.deployment_target    = '16.0'

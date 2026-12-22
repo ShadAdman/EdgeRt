@@ -11,7 +11,7 @@ kotlin {
     wasmJs {
         browser {
             commonWebpackConfig {
-                outputFileName = "kflite-doc.js"
+                outputFileName = "edgert-doc.js"
             }
         }
         binaries.executable()

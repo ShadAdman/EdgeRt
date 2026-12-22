@@ -184,20 +184,20 @@ fun ContentArea(item: NavItem) {
             is NavItem.PreparingInput -> DetailPage(
                 title = "Preparing Input",
                 what = "Machine learning models require data in a specific format (ByteBuffers) rather than raw images. Preparing input involves resizing, color space conversion, and optional normalization.",
-                whenToUse = "Before calling `Kflite.run()`, you must transform your raw data (like a Bitmap or ByteArray) into the exact tensor shape and type expected by the model.",
-                howToUse = "Use the `preprocessing` module to convert images to `ByteBuffer`. Ensure dimensions match your model's input tensor:\n\n```kotlin\nval inputImage = bitmap.imageToScaledByteBuffer(\n    inputWidth = 640,\n    inputHeight = 640,\n    inputAllocateSize = 640 * 640 * 3 * 4, // 3 channels, 4 bytes (Float32)\n    normalize = true // Scale pixels to [0, 1]\n)\n\n// Run inference with the prepared buffer\nKflite.run(inputs = listOf(inputImage), ...)\n```"
+                whenToUse = "Before calling `EdgeRt.run()`, you must transform your raw data (like a Bitmap or ByteArray) into the exact tensor shape and type expected by the model.",
+                howToUse = "Use the `preprocessing` module to convert images to `ByteBuffer`. Ensure dimensions match your model's input tensor:\n\n```kotlin\nval inputImage = bitmap.imageToScaledByteBuffer(\n    inputWidth = 640,\n    inputHeight = 640,\n    inputAllocateSize = 640 * 640 * 3 * 4, // 3 channels, 4 bytes (Float32)\n    normalize = true // Scale pixels to [0, 1]\n)\n\n// Run inference with the prepared buffer\nEdgeRt.run(inputs = listOf(inputImage), ...)\n```"
             )
             is NavItem.TFLite -> DetailPage(
                 title = "TFLite Runtime",
                 what = "The TensorFlow Lite (TFLite) runtime is the established standard for running machine learning models on edge devices. It supports a vast library of operators and is highly optimized for mobile CPU and GPU execution.",
                 whenToUse = "Use the TFLite runtime when you need broad compatibility with existing models, or when you require specific hardware acceleration delegates that are mature in the TFLite ecosystem.",
-                howToUse = "Configure the `InterpreterOptions` with `RuntimeType.TFLITE` during initialization:\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.TFLITE)\nKflite.init(modelSource, options)\n```"
+                howToUse = "Configure the `InterpreterOptions` with `RuntimeType.TFLITE` during initialization:\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.TFLITE)\nEdgeRt.init(modelSource, options)\n```"
             )
             is NavItem.LiteRT -> DetailPage(
                 title = "LiteRT Runtime",
                 what = "LiteRT (formerly known as TensorFlow Lite Runtime) is Google's next-generation runtime for AI at the edge. It focuses on reduced binary size and improved performance through a modernized architecture.",
                 whenToUse = "Choose LiteRT for new projects where you want the latest performance improvements and a more streamlined runtime experience on Android and beyond.",
-                howToUse = "Select `RuntimeType.LITERT` in your `InterpreterOptions`:\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.LITERT)\nKflite.init(modelSource, options)\n```"
+                howToUse = "Select `RuntimeType.LITERT` in your `InterpreterOptions`:\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.LITERT)\nEdgeRt.init(modelSource, options)\n```"
             )
             is NavItem.ExecuTorch -> DetailPage(
                 title = "ExecuTorch Runtime",

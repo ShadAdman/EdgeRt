@@ -29,8 +29,8 @@ kotlin {
     }
 
     cocoapods {
-        summary = "KFlite Sample"
-        homepage = "https://github.com/ShadAdman/kflite"
+        summary = "EdgeRt Sample"
+        homepage = "https://github.com/ShadAdman/edgert"
         version = "1.0"
         ios.deploymentTarget = "16.0"
         podfile = project.file("iosApp/Podfile")

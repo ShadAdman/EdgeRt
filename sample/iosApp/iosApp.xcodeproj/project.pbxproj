@@ -380,7 +380,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.kmp.playground.kflite.sample;
+				PRODUCT_BUNDLE_IDENTIFIER = org.kmp.playground.edgert.sample;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -414,8 +414,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.kmp.playground.kflite.sample;
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = org.kmp.playground.kflite.sample;
+				PRODUCT_BUNDLE_IDENTIFIER = org.kmp.playground.edgert.sample;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = org.kmp.playground.edgert.sample;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
