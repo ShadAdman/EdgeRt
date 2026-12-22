@@ -3,7 +3,7 @@ name: Deploy Documentation
 on:
   push:
     branches:
-      - doc
+      - main
 
 permissions:
   contents: read
