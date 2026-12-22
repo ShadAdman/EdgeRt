@@ -33,6 +33,22 @@ Key features:
 - Whether to allow inference with float16 precision for FP32 models. `allowFp16PrecisionForFp32`
 - Change preference for inference speed and accuracy. `SUSTAINED_SPEED` `FAST_SINGLE_ANSWER`
 
+## Why So Many Engines?
+
+You might wonder why we support multiple engines instead of just one. The short answer is that **there is no single universal AI model format**—different ecosystems train and export models differently, and each engine is built to run its own format natively and efficiently.
+
+Instead of forcing you to convert every model (or pull in a different library for each one), **EdgeRt** gives you **one unified Kotlin Multiplatform API** and lets you pick the right engine for the model you already have. You might even have multiple models in your project, each in a different format—EdgeRt is the best fit for that scenario, letting you run them all side by side through the same API.
+
+| Engine | Model Format(s) | What It's For |
+| --- | --- | --- |
+| **TFLite** | `.tflite` | The classic, battle-tested runtime for **TensorFlow Lite** models. Great for broad compatibility, mature delegate support (GPU/NNAPI on Android, Metal/CoreML on iOS), and fine-grained interpreter options like `allowFp16PrecisionForFp32`, `allowQuantizedModels`, and `inferencePreferenceType`. |
+| **LiteRT** | `.tflite` | Google's **next-generation successor to TensorFlow Lite**. It runs the same `.tflite` models with modern optimizations and active ongoing development—making it a great default choice for new Android projects that don't need legacy TFLite-only options. |
+| **ExecuTorch** | `.pte` (PyTorch) | Meta's **official on-device runtime for PyTorch** (replacing the deprecated PyTorch Mobile). If your model is trained in PyTorch—including modern vision models and LLMs—export it to `.pte` and run it natively with ExecuTorch. |
+| **SKaiNET** | `.safetensors`, `.gguf` *(and `.onnx`)* | A **pure Kotlin Multiplatform** AI engine and tensor runtime. Ideal for running **Safetensors** and **GGUF** models (commonly used across Hugging Face and quantized open-weights/LLM workflows) right inside KMP without heavy platform-specific bindings. *(Note: the current wrapper in this repo also supports `.onnx` compute graphs.)* |
+
+> [!TIP]
+> Pick the engine that matches your model file—if you already have a `.tflite` model, use **TFLite** or **LiteRT**; if you're coming from PyTorch, use **ExecuTorch**; and if you want pure Kotlin execution for **Safetensors** / **GGUF** (or **ONNX**) models, use **SKaiNET**.
+
 ## Quick Intro
 
 [For a Compose example to run with TFLite checkout here](https://github.com/ShadAdman/kflite-sample/blob/fc6bf39ce51928ee2e89480ad31b441fba9c296f/composeApp/src/commonMain/kotlin/org/kmp/playground/kflite/sample/RunModelWithInputImageExample.kt#L72)

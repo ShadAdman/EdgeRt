@@ -10,9 +10,11 @@ import cocoapods.TFLTensorFlowLite.TFLTensor
 import cocoapods.TFLTensorFlowLite.TFLInterpreter
 import cocoapods.TFLTensorFlowLite.TFLInterpreterOptions
 
-import swiftPMImport.io.github.shadadman.edgert.ExecutorchModule
-import swiftPMImport.io.github.shadadman.edgert.ExecutorchEValue
-import swiftPMImport.io.github.shadadman.edgert.ExecutorchTensor
+import swiftPMImport.io.github.shadadman.edgert.ExecuTorchModule
+import swiftPMImport.io.github.shadadman.edgert.ExecuTorchValue
+import swiftPMImport.io.github.shadadman.edgert.ExecuTorchTensor
+import swiftPMImport.io.github.shadadman.edgert.ExecuTorchDataType
+import swiftPMImport.io.github.shadadman.edgert.ExecuTorchSizeOfDataType
 
 import kotlinx.cinterop.ExperimentalForeignApi
 
@@ -24,11 +26,16 @@ internal typealias PlatformTensor = TFLTensor
 internal typealias PlatformInterpreterOptions = TFLInterpreterOptions
 
 @OptIn(ExperimentalForeignApi::class)
-internal typealias PlatformPytorchModule = ExecutorchModule
+internal typealias PlatformPytorchModule = ExecuTorchModule
 @OptIn(ExperimentalForeignApi::class)
-internal typealias PlatformPytorchEValue = ExecutorchEValue
+internal typealias PlatformPytorchEValue = ExecuTorchValue
 @OptIn(ExperimentalForeignApi::class)
-internal typealias PlatformPytorchTensor = ExecutorchTensor
+internal typealias PlatformPytorchTensor = ExecuTorchTensor
+@OptIn(ExperimentalForeignApi::class)
+internal typealias PlatformPytorchDataType = ExecuTorchDataType
+@OptIn(ExperimentalForeignApi::class)
+internal fun platformPytorchSizeOfDataType(dataType: ExecuTorchDataType): Long =
+    ExecuTorchSizeOfDataType(dataType)
 
 
 

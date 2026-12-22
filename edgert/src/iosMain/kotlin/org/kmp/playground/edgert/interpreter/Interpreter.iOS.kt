@@ -178,7 +178,7 @@ actual class Interpreter actual constructor(modelSource: ModelSource, options: I
         override fun run(inputs: List<Any>, outputs: Map<Int, Any>) {
             val eValues = inputs.map { toEValue(it) }
             val results = errorHandled<List<*>> { errPtr ->
-                module?.forward(eValues, errPtr)
+                module?.forwardWithInputs(eValues, errPtr)
             } ?: emptyList()
 
             outputs.forEach { (index, outputContainer) ->
@@ -201,20 +201,32 @@ actual class Interpreter actual constructor(modelSource: ModelSource, options: I
         private fun toEValue(input: Any): PlatformPytorchEValue {
             return when (input) {
                 is FloatArray -> {
-                    val tensor = PlatformPytorchTensor(input.toNSData(), listOf(input.size.toLong()), 0)
-                    PlatformPytorchEValue.withTensor(tensor)
+                    val tensor = PlatformPytorchTensor(
+                        data = input.toNSData(),
+                        shape = listOf(input.size.toLong()),
+                        dataType = PlatformPytorchDataType.ExecuTorchDataTypeFloat
+                    )
+                    PlatformPytorchEValue.valueWithTensor(tensor)
                 }
                 is IntArray -> {
-                    val tensor = PlatformPytorchTensor(input.toNSData(), listOf(input.size.toLong()), 1)
-                    PlatformPytorchEValue.withTensor(tensor)
+                    val tensor = PlatformPytorchTensor(
+                        data = input.toNSData(),
+                        shape = listOf(input.size.toLong()),
+                        dataType = PlatformPytorchDataType.ExecuTorchDataTypeInt
+                    )
+                    PlatformPytorchEValue.valueWithTensor(tensor)
                 }
-                is Float -> PlatformPytorchEValue.withDouble(input.toDouble())
-                is Int -> PlatformPytorchEValue.withInt(input.toLong())
-                is Boolean -> PlatformPytorchEValue.withBool(input)
+                is Float -> PlatformPytorchEValue.valueWithDouble(input.toDouble())
+                is Int -> PlatformPytorchEValue.valueWithInteger(input.toLong())
+                is Boolean -> PlatformPytorchEValue.valueWithBoolean(input)
                 is NSData -> {
                     val size = input.length.toLong() / 4
-                    val tensor = PlatformPytorchTensor(input, listOf(size), 0) // Assume Float32
-                    PlatformPytorchEValue.withTensor(tensor)
+                    val tensor = PlatformPytorchTensor(
+                        data = input,
+                        shape = listOf(size),
+                        dataType = PlatformPytorchDataType.ExecuTorchDataTypeFloat
+                    )
+                    PlatformPytorchEValue.valueWithTensor(tensor)
                 }
                 else -> throw IllegalArgumentException("Unsupported input type for ExecuTorch: ${input::class.simpleName}")
             }
@@ -222,26 +234,45 @@ actual class Interpreter actual constructor(modelSource: ModelSource, options: I
 
         @OptIn(ExperimentalForeignApi::class)
         private fun fromEValue(eValue: PlatformPytorchEValue, outputContainer: Any) {
-            if (eValue.isTensor()) {
-                val tensor = eValue.toTensor()
-                val data = tensor.data()
-                when (outputContainer) {
-                    is FloatArray -> data.toFloatArray().copyInto(outputContainer)
-                    is IntArray -> data.toIntArray().copyInto(outputContainer)
-                    is ByteArray -> data.toByteArray().copyInto(outputContainer)
-                    else -> throw IllegalArgumentException("Unsupported output type for ExecuTorch Tensor: ${outputContainer::class.simpleName}")
+            if (eValue.isTensor) {
+                val tensor = eValue.tensorValue ?: return
+                tensor.bytesWithHandler { ptr, count, dataType ->
+                    if (ptr == null || count <= 0) return@bytesWithHandler
+                    val elemCount = count.toInt()
+                    when (outputContainer) {
+                        is FloatArray -> {
+                            val copyLen = minOf(outputContainer.size, elemCount)
+                            outputContainer.usePinned { pinned ->
+                                platform.posix.memcpy(pinned.addressOf(0), ptr, (copyLen * 4).toULong())
+                            }
+                        }
+                        is IntArray -> {
+                            val copyLen = minOf(outputContainer.size, elemCount)
+                            outputContainer.usePinned { pinned ->
+                                platform.posix.memcpy(pinned.addressOf(0), ptr, (copyLen * 4).toULong())
+                            }
+                        }
+                        is ByteArray -> {
+                            val byteSize = (count * platformPytorchSizeOfDataType(dataType)).toInt()
+                            val copyLen = minOf(outputContainer.size, byteSize)
+                            outputContainer.usePinned { pinned ->
+                                platform.posix.memcpy(pinned.addressOf(0), ptr, copyLen.toULong())
+                            }
+                        }
+                        else -> throw IllegalArgumentException("Unsupported output type for ExecuTorch Tensor: ${outputContainer::class.simpleName}")
+                    }
                 }
-            } else if (eValue.isBool()) {
+            } else if (eValue.isBoolean) {
                 if (outputContainer is BooleanArray && outputContainer.isNotEmpty()) {
-                    outputContainer[0] = eValue.toBool()
+                    outputContainer[0] = eValue.boolValue
                 }
-            } else if (eValue.isInt()) {
+            } else if (eValue.isInteger) {
                 if (outputContainer is LongArray && outputContainer.isNotEmpty()) {
-                    outputContainer[0] = eValue.toInt().toLong()
+                    outputContainer[0] = eValue.intValue
                 }
-            } else if (eValue.isDouble()) {
+            } else if (eValue.isDouble) {
                 if (outputContainer is DoubleArray && outputContainer.isNotEmpty()) {
-                    outputContainer[0] = eValue.toDouble()
+                    outputContainer[0] = eValue.doubleValue
                 }
             }
         }
