@@ -15,6 +15,8 @@ import swiftPMImport.io.github.shadadman.edgert.ExecuTorchValue
 import swiftPMImport.io.github.shadadman.edgert.ExecuTorchTensor
 import swiftPMImport.io.github.shadadman.edgert.ExecuTorchDataType
 import swiftPMImport.io.github.shadadman.edgert.ExecuTorchSizeOfDataType
+import swiftPMImport.io.github.shadadman.edgert.create
+import platform.Foundation.NSData
 
 import kotlinx.cinterop.ExperimentalForeignApi
 
@@ -36,6 +38,12 @@ internal typealias PlatformPytorchDataType = ExecuTorchDataType
 @OptIn(ExperimentalForeignApi::class)
 internal fun platformPytorchSizeOfDataType(dataType: ExecuTorchDataType): Long =
     ExecuTorchSizeOfDataType(dataType)
+@OptIn(ExperimentalForeignApi::class)
+internal fun createPlatformPytorchTensor(
+    data: NSData,
+    shape: List<*>,
+    dataType: ExecuTorchDataType
+): ExecuTorchTensor = ExecuTorchTensor.create(data = data, shape = shape, dataType = dataType)
 
 
 

@@ -179,7 +179,7 @@ actual class Interpreter actual constructor(modelSource: ModelSource, options: I
             val eValues = inputs.map { toEValue(it) }
             val results = errorHandled<List<*>> { errPtr ->
                 module?.forwardWithInputs(eValues, errPtr)
-            } ?: emptyList()
+            } ?: emptyList<Any?>()
 
             outputs.forEach { (index, outputContainer) ->
                 val result = results.getOrNull(index) as? PlatformPytorchEValue
@@ -201,7 +201,7 @@ actual class Interpreter actual constructor(modelSource: ModelSource, options: I
         private fun toEValue(input: Any): PlatformPytorchEValue {
             return when (input) {
                 is FloatArray -> {
-                    val tensor = PlatformPytorchTensor(
+                    val tensor = createPlatformPytorchTensor(
                         data = input.toNSData(),
                         shape = listOf(input.size.toLong()),
                         dataType = PlatformPytorchDataType.ExecuTorchDataTypeFloat
@@ -209,7 +209,7 @@ actual class Interpreter actual constructor(modelSource: ModelSource, options: I
                     PlatformPytorchEValue.valueWithTensor(tensor)
                 }
                 is IntArray -> {
-                    val tensor = PlatformPytorchTensor(
+                    val tensor = createPlatformPytorchTensor(
                         data = input.toNSData(),
                         shape = listOf(input.size.toLong()),
                         dataType = PlatformPytorchDataType.ExecuTorchDataTypeInt
@@ -221,7 +221,7 @@ actual class Interpreter actual constructor(modelSource: ModelSource, options: I
                 is Boolean -> PlatformPytorchEValue.valueWithBoolean(input)
                 is NSData -> {
                     val size = input.length.toLong() / 4
-                    val tensor = PlatformPytorchTensor(
+                    val tensor = createPlatformPytorchTensor(
                         data = input,
                         shape = listOf(size),
                         dataType = PlatformPytorchDataType.ExecuTorchDataTypeFloat
