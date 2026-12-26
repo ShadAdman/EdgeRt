@@ -1,106 +1,72 @@
 package org.kmp.playground.edgert.sample.object_detection.tflite
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import edgertlib.sample.generated.resources.Res
 import edgertlib.sample.generated.resources.example_model_input
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.imageResource
-import org.kmp.playground.edgert.edgert.*
-import org.kmp.playground.edgert.interpreter.*
-import org.kmp.playground.edgert.model.*
-import org.kmp.playground.edgert.delegation.*
-import org.kmp.playground.edgert.preprocessing.image.*
+import org.kmp.playground.edgert.delegation.DelegateType
+import org.kmp.playground.edgert.edgert.EdgeRt
+import org.kmp.playground.edgert.interpreter.RuntimeType
+import org.kmp.playground.edgert.model.EdgeRtModel
+import org.kmp.playground.edgert.preprocessing.image.imageToScaledByteBuffer
+import org.kmp.playground.edgert.sample.download.SampleModels
+import org.kmp.playground.edgert.sample.download.downloadModelToFile
 
 @Composable
-fun TFLiteRunModelWithImageSample() {
-    val scope = rememberCoroutineScope()
+fun TFLiteRunModelWithImageSample(
+    modelUrl: String = SampleModels.EFFICIENTDET_LITE2_URL
+) {
     val inputImage = imageResource(Res.drawable.example_model_input)
-    scope.launch {
-        EdgeRt.init(
-            modelSource = EdgeRtModel.fromResource("composeResources/edgertlib.sample.generated.resources/files/efficientdet-lite2.tflite"),
-            options = InterpreterOptions(
-                runtime = RuntimeType.TFLITE,
-                numThreads = 4,
-                delegateType = DelegateType.NNAPI_COREML,
-                allowFp16PrecisionForFp32 = true
-            )
+    LaunchedEffect(modelUrl) {
+        val modelPath = downloadModelToFile(
+            url = modelUrl,
+            fileName = SampleModels.EFFICIENTDET_LITE2_FILE
         )
 
-        println("TensorInputCount: ${EdgeRt.getInputTensorCount()}")
-        println("TensorOutputCount: ${EdgeRt.getOutputTensorCount()}")
-
-        val inputImageWidth = EdgeRt.getInputTensor(0).shape[1]
-        val inputImageHeight = EdgeRt.getInputTensor(0).shape[2]
-        val modelInputSize = FLOAT_TYPE_SIZE * inputImageWidth * inputImageHeight * PIXEL_SIZE
-
-        val firstOutputShape = EdgeRt.getOutputTensor(0).shape[0]
-        val secondOutputShape = EdgeRt.getOutputTensor(0).shape[1]
-        val thirdOutputShape = EdgeRt.getOutputTensor(0).shape[2]
-
-        val modelOutputSize = Array(firstOutputShape) {
-            Array(secondOutputShape) {
-                FloatArray(thirdOutputShape)
-            }
-        }
-
-        // new api for image preprocessing
-//        val inputBuffer = inputImage.preprocess(allocateSize = 640 * 640 * 3 * 4) {
-//            rotate(90f)
-//            crop(x = 0, y = 0, width = 300, height = 300)
-//            resize(width = 640, height = 640)
-//            normalize = true
-//        }
-
-        EdgeRt.run(
-            listOf(
+        val result = EdgeRt
+            .load(EdgeRtModel.fromFile(modelPath))
+            .runtime(RuntimeType.TFLITE)
+            .threads(4)
+            .delegate(DelegateType.NNAPI_COREML)
+            .allowFp16(true)
+            .input { tensor ->
+                val width = tensor.shape[1]
+                val height = tensor.shape[2]
+                val modelInputSize = FLOAT_TYPE_SIZE * width * height * PIXEL_SIZE
                 inputImage.imageToScaledByteBuffer(
-                    inputWidth = inputImageWidth,
-                    inputHeight = inputImageHeight,
+                    inputWidth = width,
+                    inputHeight = height,
                     inputAllocateSize = modelInputSize
                 )
-            ),
-            mapOf(Pair(0, modelOutputSize))
-        )
-        println("Output of first detection: ${modelOutputSize[0][0].joinToString()}")
+            }
+            .output()
+            .run()
 
-        EdgeRt.close()
+        val detections = result.floatArray(0)
+        println("Output of first detection: ${detections.take(4).joinToString()}")
     }
 }
 
 @Composable
 fun MemoryMappedRunModelWithImageSample(modelPath: String) {
-    val scope = rememberCoroutineScope()
     val inputImage = imageResource(Res.drawable.example_model_input)
     val inputImageSize = 448
-    scope.launch {
-        // Load model directly from file path without copying to memory
-        EdgeRt.init(
-            modelSource = EdgeRtModel.fromFile(modelPath),
-            options = InterpreterOptions(
-                runtime = RuntimeType.TFLITE,
-                numThreads = 4,
-                delegateType = DelegateType.NNAPI_COREML
-            )
-        )
-
+    LaunchedEffect(modelPath) {
         val modelInputSize = FLOAT_TYPE_SIZE * inputImageSize * inputImageSize * PIXEL_SIZE
-        val modelOutputSize = Array(1) { Array(25) { FloatArray(4) } }
+        val modelOutput = Array(1) { Array(25) { FloatArray(4) } }
 
-        // new api for image preprocessing
-//        val inputBuffer = inputImage.preprocess(allocateSize = 640 * 640 * 3 * 4) {
-//            rotate(90f)
-//            crop(x = 0, y = 0, width = 300, height = 300)
-//            resize(width = 640, height = 640)
-//            normalize = true
-//        }
+        // Load model directly from file path without copying to memory
+        EdgeRt
+            .load(EdgeRtModel.fromFile(modelPath))
+            .runtime(RuntimeType.TFLITE)
+            .threads(4)
+            .delegate(DelegateType.NNAPI_COREML)
+            .input(inputImage.imageToScaledByteBuffer(inputImageSize, inputImageSize, modelInputSize))
+            .output(modelOutput)
+            .run()
 
-        EdgeRt.run(
-            listOf(inputImage.imageToScaledByteBuffer(inputImageSize, inputImageSize, modelInputSize)),
-            mapOf(Pair(0, modelOutputSize))
-        )
-
-        EdgeRt.close()
+        println("Output of first detection: ${modelOutput[0][0].joinToString()}")
     }
 }
 

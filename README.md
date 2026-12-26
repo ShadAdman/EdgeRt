@@ -4,81 +4,190 @@
 
 ![](edgert.jpg)
 
-## About
+## Load. Input. Output. Run.
 
-`EdgeRt` runs ml models such as TensorFlow, PyTorch, and JAX models on mobile device (support for all edge devices is the goal) with help of Kotlin Multiplatform.
-It abstracts platform differences, and manages model loading, tensor creation, and inference through
-a unified API without any performance change & completely native. 
+On-device ML in Kotlin Multiplatform shouldn't take 40 lines of tensor boilerplate. With EdgeRt's builder API, running any model is four words:
 
-`EdgeRt` is now split into 4 main artifacts for better flexibility:
-- **`edgert`**: The main runtime and model management.
-- **`preprocessing`**: Image preprocessing utilities (Audio and Text coming soon).
-- **`postprocessing`**: NMS, COCO helpers, and image normalization.
+```kotlin
+val result = EdgeRt
+    .load("files/model.tflite")
+    .input(inputData)
+    .output()
+    .run()
+```
 
-Key features:
+- **`.load(...)`** — initialize any model from a resource path, `ModelSource`, or `ByteArray`
+- **`.input(...)`** — pass your input buffer/array directly, or inspect the model's input `Tensor` in a lambda
+- **`.output(...)`** — call `.output()` to auto-allocate every output tensor, or pass your own containers
+- **`.run()`** — execute inference and return a typed `EdgeRtResult` (auto-closing one-shot runs automatically)
 
-- Works with Compose Multiplatform `composeResources`
-- No more 16kb issues on Android
-- Ability to switch between TFLite, LiteRT, ExecuTorch, and SKaiNET runtimes
-- Official support for **ExecuTorch** (PyTorch Mobile is deprecated and replaced by ExecuTorch)
-[How to convert LLM to ExecuTorch (.pte) format](https://github.com/pytorch/executorch#quick-start)
-- Support for **SKaiNET** ([SKaiNET-developers/skainet](https://github.com/SKaiNET-developers/skainet)) — pure Kotlin Multiplatform ONNX execution on Android, `iosArm64`, and `iosSimulatorArm64` (`iosX64` is not supported)
-- Supports model normalization (`YOLO`, `COCO`, `PascalVOC`, `TF formats`) via the `postprocessing` module
-- Supports reshaping model output via `postprocessing` module
-- Enable/Disable
-  quantization <a href="https://huggingface.co/docs/optimum/en/concept_guides/quantization">What's
-  quantization?</a>
-- Image preprocessing via the `preprocessing` module (Audio and Text support are on the way)
-- Select Delegation (GPU and NNAPI on Android, METAL and CoreML on iOS) 
-- Whether to allow inference with float16 precision for FP32 models. `allowFp16PrecisionForFp32`
-- Change preference for inference speed and accuracy. `SUSTAINED_SPEED` `FAST_SINGLE_ANSWER`
+Every section in this README and in our docs follows the same simple 3-question philosophy: **What?** · **Where?** · **How?**
 
-## Why So Many Engines?
+---
 
-You might wonder why we support multiple engines instead of just one. The short answer is that **there is no single universal AI model format**—different ecosystems train and export models differently, and each engine is built to run its own format natively and efficiently.
+## Two Inference Worlds. One API.
 
-Instead of forcing you to convert every model (or pull in a different library for each one), **EdgeRt** gives you **one unified Kotlin Multiplatform API** and lets you pick the right engine for the model you already have. You might even have multiple models in your project, each in a different format—EdgeRt is the best fit for that scenario, letting you run them all side by side through the same API.
+EdgeRt is built around the two workloads mobile developers ship most:
 
-| Engine | Model Format(s) | What It's For |
+| Workload | Models | Engine(s) |
 | --- | --- | --- |
-| **TFLite** | `.tflite` | The classic, battle-tested runtime for **TensorFlow Lite** models. Great for broad compatibility, mature delegate support (GPU/NNAPI on Android, Metal/CoreML on iOS), and fine-grained interpreter options like `allowFp16PrecisionForFp32`, `allowQuantizedModels`, and `inferencePreferenceType`. |
-| **LiteRT** | `.tflite` | Google's **next-generation successor to TensorFlow Lite**. It runs the same `.tflite` models with modern optimizations and active ongoing development—making it a great default choice for new Android projects that don't need legacy TFLite-only options. |
-| **ExecuTorch** | `.pte` (PyTorch) | Meta's **official on-device runtime for PyTorch** (replacing the deprecated PyTorch Mobile). If your model is trained in PyTorch—including modern vision models and LLMs—export it to `.pte` and run it natively with ExecuTorch. |
-| **SKaiNET** | `.safetensors`, `.gguf` *(and `.onnx`)* | A **pure Kotlin Multiplatform** AI engine and tensor runtime. Ideal for running **Safetensors** and **GGUF** models (commonly used across Hugging Face and quantized open-weights/LLM workflows) right inside KMP without heavy platform-specific bindings. *(Note: the current wrapper in this repo also supports `.onnx` compute graphs.)* |
+| **On-Device LLMs (Text)** | **Qwen, Gemma** *(and other open-weight LLMs)* | **SKaiNET** *(pure Kotlin Multiplatform)* |
+| **Image & Segmentation** | Segmentation & vision models (`.tflite`, `.pte`) | **TFLite**, **LiteRT**, **ExecuTorch** |
+
+### **On-Device LLMs (Text) — Qwen & Gemma with SKaiNET**
+
+**Run Qwen and Gemma right on the device in pure Kotlin Multiplatform — no C++ wrapper headaches.**
+
+```kotlin
+// Load once, run across every prompt/token step
+val llm = EdgeRt
+    .load("files/qwen-2.5.onnx") // or "files/gemma-2b.onnx"
+    .runtime(RuntimeType.SKAINET)
+    .threads(4)
+    .delegate(DelegateType.CPU)
+    .build()
+
+llm.use { model ->
+    val logits = model
+        .input(promptTokenIds)
+        .output()
+        .run()
+        .floatArray(0)
+    // Pick the next token (argmax / sampling) and decode with your tokenizer
+}
+```
 
 > [!TIP]
-> Pick the engine that matches your model file—if you already have a `.tflite` model, use **TFLite** or **LiteRT**; if you're coming from PyTorch, use **ExecuTorch**; and if you want pure Kotlin execution for **Safetensors** / **GGUF** (or **ONNX**) models, use **SKaiNET**.
+> **SKaiNET** supports pure Kotlin Multiplatform execution on Android, `iosArm64`, and `iosSimulatorArm64` (`iosX64` is not supported). Place your exported **Qwen** or **Gemma** model under `composeResources/files/` and feed tokenized input IDs (`LongArray`) or embeddings (`FloatArray`).
 
-## Quick Intro
+### Image & Segmentation — TFLite, LiteRT & ExecuTorch
 
-[For a Compose example to run with TFLite checkout here](https://github.com/ShadAdman/kflite-sample/blob/fc6bf39ce51928ee2e89480ad31b441fba9c296f/composeApp/src/commonMain/kotlin/org/kmp/playground/kflite/sample/RunModelWithInputImageExample.kt#L72)
+Run segmentation and vision models using the exact same 4-call builder flow:
 
+```kotlin
+val result = EdgeRt
+    .load("files/segmentation.tflite")
+    .runtime(RuntimeType.LITERT) // TFLITE, LITERT, or EXECUTORCH (.pte)
+    .input(scaledImageBuffer)
+    .output()
+    .run()
 
-[For a Compose example to run with LiteRT checkout here](https://github.com/ShadAdman/kflite-sample/blob/fc6bf39ce51928ee2e89480ad31b441fba9c296f/composeApp/src/commonMain/kotlin/org/kmp/playground/kflite/sample/RunModelWithInputImageExample.kt#L17)
+val mask = result.floatArray(0)
+```
 
-[For a Compose example to run with SKaiNET checkout here](sample/src/commonMain/kotlin/org/kmp/playground/edgert/sample/skainet/SkainetExample.kt)
+---
 
-[For a Live Detection example checkout the kamera library](https://github.com/Kashif-E/Kamera/blob/main/Sample/src/mobileMain/kotlin/org/company/app/Util.mobile.kt)
+## About
+
+### What?
+
+`EdgeRt` runs **on-device LLMs (Qwen, Gemma)** and **image segmentation / vision models** natively on mobile devices with Kotlin Multiplatform. It abstracts platform differences (JNI on Android, C/ObjC/Swift on iOS) behind one unified builder API without sacrificing native performance.
+
+`EdgeRt` is split into 3 focused artifacts so you only pull in what you need:
+- **`edgert`**: The core runtime, builder API, and model management.
+- **`preprocessing`**: Image preprocessing utilities for segmentation & vision (Text/Audio helpers coming soon).
+- **`postprocessing`**: Output reshaping, bounding-box/mask normalization, COCO helpers, and NMS.
+
+### Where?
+
+Use `EdgeRt` in any Kotlin Multiplatform or Compose Multiplatform project targeting Android and iOS when you want to run:
+- **Text / LLM inference** (**Qwen**, **Gemma**) via **SKaiNET**
+- **Image / Segmentation inference** via **TFLite**, **LiteRT**, or **ExecuTorch**
+
+—all side by side with `composeResources` and one consistent API.
+
+### How?
+
+Start with the 4-call builder API for one-shot inference, or call `.build()` to keep a model loaded across frames or token generation steps. Key capabilities:
+
+- Works with Compose Multiplatform `composeResources`
+- No more 16kb page-size issues on Android
+- **Featured: Pure Kotlin Multiplatform LLMs (Qwen / Gemma) via SKaiNET** ([SKaiNET-developers/skainet](https://github.com/SKaiNET-developers/skainet)) on Android, `iosArm64`, and `iosSimulatorArm64` (`iosX64` is not supported)
+- **Image & Segmentation** across **TFLite**, **LiteRT**, and **ExecuTorch** (PyTorch Mobile successor — [Export PyTorch / LLMs to `.pte`](https://github.com/pytorch/executorch#quick-start))
+- Built-in output reshaping, normalization (`YOLO`, `COCO`, `PascalVOC`, `TF`), and NMS via `postprocessing`
+- Built-in image preprocessing via `preprocessing`
+- Hardware acceleration (`.delegate(...)`): GPU and NNAPI on Android, Metal and CoreML on iOS
+- Precision and quantization controls: `.allowFp16(...)`, `.allowQuantized(...)`
+- Inference preference controls: `SUSTAINED_SPEED`, `FAST_SINGLE_ANSWER`
+
+Quick example links:
+- **LLM (Qwen & Gemma) — SKaiNET sample**: [SkainetExample.kt](sample/src/commonMain/kotlin/org/kmp/playground/edgert/sample/skainet/SkainetExample.kt)
+- **Image / Vision — TFLite sample**: [TFLiteObjectDetectionExample.kt](sample/src/commonMain/kotlin/org/kmp/playground/edgert/sample/object_detection/tflite/TFLiteObjectDetectionExample.kt)
+- **Image / Vision — LiteRT sample**: [LiteRTObjectDetectionExample.kt](sample/src/commonMain/kotlin/org/kmp/playground/edgert/sample/object_detection/litert/LiteRTObjectDetectionExample.kt)
+- **Image / Vision — ExecuTorch sample**: [UltraNetExample.kt](sample/src/commonMain/kotlin/org/kmp/playground/edgert/sample/face_detection/executorch/UltraNetExample.kt)
+- **Live Detection (Kamera library)**: [Util.mobile.kt](https://github.com/Kashif-E/Kamera/blob/main/Sample/src/mobileMain/kotlin/org/company/app/Util.mobile.kt)
+
+---
+
+## Supported Engines
+
+### What?
+
+EdgeRt supports four native inference engines behind the same builder API:
+
+| Engine | Primary Workload | Model Format(s) | What It's For |
+| --- | --- | --- | --- |
+| **SKaiNET** *(Featured for LLMs)* | **LLMs / Text (Qwen, Gemma)** | `.safetensors`, `.gguf` *(and `.onnx`)* | A **pure Kotlin Multiplatform** AI engine and tensor runtime. Built to run **Qwen**, **Gemma**, and other quantized open-weight LLMs directly inside KMP without native C++ runtime wrappers. |
+| **TFLite** | **Image / Segmentation** | `.tflite` | The classic, battle-tested runtime for **TensorFlow Lite** vision and segmentation models. Broad compatibility, mature delegates (GPU/NNAPI on Android, Metal/CoreML on iOS), and fine-grained options (`.allowFp16()`, `.allowQuantized()`, `.inferencePreference()`). |
+| **LiteRT** | **Image / Segmentation** | `.tflite` | Google's **next-generation successor to TensorFlow Lite**. Runs the same `.tflite` segmentation/vision models with modern optimizations—a great default for new Android projects. |
+| **ExecuTorch** | **Image / Segmentation** | `.pte` (PyTorch) | Meta's **official on-device runtime for PyTorch** (replacing deprecated PyTorch Mobile). Run PyTorch segmentation and vision models natively with `.pte`. |
+
+### Where?
+
+There is no single universal AI model format—different ecosystems export models differently, and each engine runs its own format natively and efficiently:
+- **LLMs (Qwen, Gemma — `.onnx` / `.safetensors` / `.gguf`)** → **SKaiNET**
+- **Image / Segmentation (`.tflite`)** → **TFLite** or **LiteRT**
+- **Image / Segmentation (`.pte`)** → **ExecuTorch**
+
+You can run an on-device **Qwen/Gemma LLM** and an **image segmentation model** side by side in the same KMP app through one API.
+
+### How?
+
+Swap engines with a single `.runtime(...)` call:
+
+```kotlin
+// LLM (Qwen / Gemma) with SKaiNET
+val llmResult = EdgeRt
+    .load("files/qwen-2.5.onnx")
+    .runtime(RuntimeType.SKAINET)
+    .input(promptTokenIds)
+    .output()
+    .run()
+
+// Image / Segmentation with LiteRT (or TFLITE / EXECUTORCH)
+val segResult = EdgeRt
+    .load("files/segmentation.tflite")
+    .runtime(RuntimeType.LITERT)
+    .input(imageBuffer)
+    .output()
+    .run()
+```
+
+---
 
 ## Installation
 
-### Add dependencies
+### What?
 
-Include the required dependencies in your shared `commonMain.dependencies`. You can choose only what you need:
+Gradle artifacts for the core runtime and optional preprocessing/postprocessing utilities, plus CocoaPods setup for iOS TFLite/LiteRT support.
 
-``` gradle
+### Where?
+
+Add dependencies in your shared `commonMain.dependencies` block. On iOS, add the CocoaPods entries inside `iosApp/Podfile` only if you use **TFLite** or **LiteRT**.
+
+### How?
+
+```gradle
 implementation("io.github.shadadman:edgert-core:$version")
 implementation("io.github.shadadman:edgert-preprocessing:$version")
 implementation("io.github.shadadman:edgert-postprocessing:$version")
 ```
 
-#### Configure for iOS (only for tflite & litert) (Using SPM should remove this necesserity)
+#### iOS Setup *(only for TFLite & LiteRT — SPM removes this requirement)*
 
-Since KMP doesn’t automatically include CocoaPods dependencies in the consumer's `iosApp`, you need to manually add TensorFlow
-Lite for iOS.
-Create a `Podfile` inside your `iosApp` with following pods:
+Create or update `iosApp/Podfile`:
 
-```
+```ruby
 target 'iosApp' do
   use_frameworks!
   platform :ios, '17.0'
@@ -88,218 +197,377 @@ target 'iosApp' do
 end
 ```
 
-## Run a Model
+---
 
-### Step 1 - Place the model
+## Loading a Model (`.load()`)
 
-Put your `.tflite` model file in `composeResources/files`
-You can view an example model placement on [EdgeRt Sample](https://github.com/shadmanadman/kflite-sample/tree/main/composeApp/src/commonMain/composeResources/files).
+### What?
 
-EdgeRt uses `Compose Resources` to manage assets in a platform independent way.Your model becomes
-available to all targets by converting it into a byte array.
+Loading reads your model file into the chosen runtime and configures execution options such as CPU threads, hardware delegation, and precision.
 
-### Step 2 - init the model
+### Where?
 
-`EdgeRt` can be used via a global singleton (`EdgeRt`) for simple use cases or by instantiating a Class (`EdgeRtClass`) when you need to manage multiple models simultaneously or control their lifecycles independently.
+Place your model file (e.g., `.tflite`, `.pte`, `.onnx`) in `composeResources/files/` so Compose Multiplatform exposes it on every target. Use `EdgeRtModel.fromFile(path)` instead when loading large models from disk to avoid copying the entire file into RAM (uses memory-mapping on Android/JVM and native file loading on iOS).
 
-#### Load from Bytes (Standard)
-``` kotlin
-EdgeRt.init(
-    model = Res.readBytes("files/efficientdet-lite2.tflite"),
-    options = InterpreterOptions(...)
-)
+### How?
+
+```kotlin
+// From composeResources (standard)
+EdgeRt
+    .load("files/efficientdet-lite2.tflite")
+    .runtime(RuntimeType.LITERT)
+    .threads(4)
+    .delegate(DelegateType.NNAPI_COREML)
+    .allowFp16(true)
+    .input(inputData)
+    .output()
+    .run()
+
+// From a file path (memory-mapped / high performance)
+EdgeRt
+    .load(EdgeRtModel.fromFile(modelPath))
+    .runtime(RuntimeType.TFLITE)
+    .input(inputData)
+    .output()
+    .run()
 ```
 
-#### Load from File (Memory Mapped / High Performance)
-To avoid reading large models into memory, you can load them directly from a file path. This uses memory-mapping on Android/JVM and native file-based loading on iOS.
-
-``` kotlin
-EdgeRt.init(
-    modelSource = EdgeRtModel.fromFile(modelPath),
-    options = InterpreterOptions(...)
-)
-```
-
-- `numThreads`: number of threads allocate to CPU. Defualt is 4
-- `delegateType`: selects hardware acceleration backend.(GPU and NNAPI on Android, METAL and CoreML
-  on iOS)
-- `allowFp16PrecisionForFp32`: speeds up inference if supported by hardware
-- `inferencePreferenceType` The preference for inference speed and accuracy.(Platform default on
-  Android is FAST_SINGLE_ANSWER and on iOS WaitTypePassive)
-- `allowQuantizedModels` Whether to allow inference with quantized models.
+Available builder configuration methods:
+- `.runtime(...)`: `TFLITE`, `LITERT`, `EXECUTORCH`, or `SKAINET`
+- `.threads(count)`: number of CPU threads (default `4`)
+- `.delegate(...)`: hardware acceleration (`CPU`, `GPU_METAL`, `NNAPI_COREML`)
+- `.allowFp16(enabled)`: allow FP16 precision for FP32 models when supported by hardware
+- `.inferencePreference(...)`: speed vs accuracy (`FAST_SINGLE_ANSWER`, `SUSTAINED_SPEED`, `PLATFORM_DEFAULT`)
+- `.allowQuantized(enabled)`: enable or disable quantized model inference
 
 > [!IMPORTANT]
-> The following properties are not customizable in LiteRT(Android), so setting them will have no effect. Maybe in feature updates:
-> - `inferencePreferenceType`
-> - `allowQuantizedModels`
-> - `allowFp16PrecisionForFp32`
+> The following options are not customizable in **LiteRT (Android)**, so setting them has no effect there:
+> - `.inferencePreference(...)`
+> - `.allowQuantized(...)`
+> - `.allowFp16(...)`
 
-### Step 3 - Prepare the input data
+---
 
-EdgeRt works with direct `ByteBuffer` as input, so you can feed preprocessed inputs or tensors
-directly.</br>
+## Preparing Input & Sizes (`.input()`)
 
+### What?
 
-> [!IMPORTANT]
-> [Netron](https://netron.app/) is a great tool for visualizing your model. You can see your model
-input/output details.
+ML models do not accept raw images or arbitrary objects—they expect **tensors** with a fixed shape and data type (for example, `[1, 448, 448, 3]` for batch size `1`, width `448`, height `448`, and `3` RGB color channels).
 
-- You can see input tensor shape of your model by calling `getInputTensor` or Checkout your model
-metadata or use [Netron](https://netron.app/) to check input dimensions and what each shape represents.
-
-- To see the number of input tensor that your model has, you can call [`getInputTensorCount`](https://github.com/shadmanadman/kflite-sample/blob/8cb1175576a2b3dcf7bd30d400528c5a38e92714/composeApp/src/commonMain/kotlin/org/kmp/playground/kflite/sample/RunModelWithInputImageExample.kt#L30) or Checkout your model
-  metadata or use [Netron](https://netron.app/) to check input dimensions.
-
-Following example shows how to prepare input data for a model that takes an image as input.
-
-Our model has 4 shape. The batch size,image width,
-image height and the pixel size.
+To calculate the byte size of an image input buffer:
+- **Unnormalized (`UINT8`, 1 byte per channel):** `batch * width * height * channels * 1`
+- **Normalized (`FLOAT32`, 4 bytes per channel):** `batch * width * height * channels * 4`
 
 > [!IMPORTANT]
-> If you know the amount of each shape, just hard code them in a const, since each shape is constant.
+> When `normalize = true` in `preprocessing`, pixels are converted from 8-bit integers (`[0, 255]`) to 32-bit floats (`[0.0, 1.0]`). This quadruples the buffer size from 1 byte per channel to **4 bytes per channel**. Only set `normalize = true` for models that expect float inputs in `[0.0, 1.0]`.
 
-``` kotlin
-val pixcelSize = EdgeRt.getInputTensor(0).shape[0] = 1
-val inputImageWidth = EdgeRt.getInputTensor(0).shape[1] = 448
-val inputImageHeight = EdgeRt.getInputTensor(0).shape[2] = 448
-val floatTypeSize = EdgeRt.getInputTensor(0).shape[3] = 3
-```
+### Where?
 
-Calculate the input size.This will be used to allocate the size of input data.
+You need input preparation before every inference call. Use [Netron](https://netron.app/) (or inspect `tensor.shape` and `tensor.dataType` inside `.input { tensor -> ... }`) to check your model's exact input dimensions and data type.
 
-``` kotlin
-val modelInputSize =
-    floatTypeSize * inputImageWidth * inputImageHeight * pixcelSize
-```
+> [!TIP]
+> If your model's input shape is fixed and you already know the dimensions, you can store them as constants instead of querying them on every frame.
 
-Create a ByteBuffer from your input data.
-This is for image inputs using the **`preprocessing`** module.
-Following example scales an image to match model input size and converts it into a normalized float
-array.</br>
+### How?
 
-> [!IMPORTANT]
-> When the `normalize` is true, the code performs Image Normalization and Data Type Conversion on the
-  pixel data before feeding it into the byte buffer.
-  This changes the data type of the input in the buffer from an 8-bit integer to 32-bit floating
-  point.True this only for models that supports input data in a range of [0.0,1.0].
+#### TFLite, LiteRT, and ExecuTorch *(Image & Segmentation — same `ByteBuffer` flow)*
 
-``` kotlin
-val inputImage =  imageResource(Res.drawable.example_model_input)
-    .toScaledByteBuffer(
-        inputWidth = inputImageWidth,
-        inputHeight = inputImageHeight,
-        inputAllocateSize = modelInputSize,
-        normalize: Boolean = false
-    )   
-```
+These three engines share the same image preprocessing workflow using the **`preprocessing`** module. Pass a prepared buffer directly, or use a lambda to read the model's `tensor.shape` automatically:
 
-### Step 4 - Prepare the output data
+```kotlin
+val inputImage = imageResource(Res.drawable.example_model_input)
 
-Create a container that matches the model’s output tensor shape. This gives you a correctly sized
-structure to hold the results.
+val result = EdgeRt
+    .load("files/segmentation.tflite")
+    .runtime(RuntimeType.LITERT) // or TFLITE / EXECUTORCH (.pte)
+    .input { tensor ->
+        val width = tensor.shape[1]
+        val height = tensor.shape[2]
+        val channels = tensor.shape[3] // usually 3 (RGB)
+        val bytesPerChannel = 1 // use 4 when normalize = true (FLOAT32)
+        val modelInputSize = width * height * channels * bytesPerChannel
 
-- You can see output tensor shape of your model by calling `getOutputTensor` or Checkout your model
-metadata or use [Netron](https://netron.app/)</br>
-
-- To see the number of input tensor that your model has, you can call [`getOutputTensorCount`](https://github.com/shadmanadman/kflite-sample/blob/8cb1175576a2b3dcf7bd30d400528c5a38e92714/composeApp/src/commonMain/kotlin/org/kmp/playground/kflite/sample/RunModelWithInputImageExample.kt#L31) or Checkout your model
-  metadata or use [Netron](https://netron.app/)</br>
-
-Our example shows how to prepare output data for an object detection model that outputs a 3D matrix. 
-Our example model has 3 shape. The batch size (number of input), number of results and the bounding box locations (x,y,w,h).</br>
-
-> [!IMPORTANT]
-> If you know the amount of each shape, just hard code them in a const, since each shape is constant.
-
-``` kotlin
-val batchSize = EdgeRt.getOutputTensor(0).shape[0] = 1
-val numberOfResults = EdgeRt.getOutputTensor(0).shape[1] = 25
-val detailsPerResult = EdgeRt.getOutputTensor(0).shape[2] = 4
-```
-
-We then create a matrix to hold the model output.
-
-``` kotlin
-val modelOutputContainer = Array(batchSize) {
-    Array(numberOfResults) {
-        FloatArray(detailsPerResult)
+        inputImage.imageToScaledByteBuffer(
+            inputWidth = width,
+            inputHeight = height,
+            inputAllocateSize = modelInputSize,
+            normalize = false
+        )
     }
+    .output()
+    .run()
+```
+
+For cropping, rotating, and resizing in one step, use the `preprocess` DSL:
+
+```kotlin
+val inputBuffer = inputImage.preprocess(allocateSize = 640 * 640 * 3 * 4) {
+    rotate(90f)
+    crop(x = 0, y = 0, width = 300, height = 300)
+    resize(width = 640, height = 640)
+    normalize = true
 }
 ```
 
+#### **SKaiNET *(LLMs: Qwen & Gemma — token IDs / typed arrays)***
+
+**For LLMs like Qwen and Gemma, pass tokenized input IDs (`LongArray`) — or embeddings (`FloatArray`) matching the model's input tensor shape:**
+
+```kotlin
+// Qwen / Gemma tokenized prompt IDs from your tokenizer
+val promptTokenIds: LongArray = tokenizer.encode("Explain Kotlin Multiplatform in one line.")
+
+val result = EdgeRt
+    .load("files/qwen-2.5.onnx") // or "files/gemma-2b.onnx"
+    .runtime(RuntimeType.SKAINET)
+    .input(promptTokenIds)
+    .output()
+    .run()
+```
+
+---
+
+## Preparing Output & Sizes (`.output()`)
+
+### What?
+
+Every ML model writes its predictions into one or more output tensors with a specific shape and data type:
+- **LLMs (Qwen, Gemma via SKaiNET):** Output **logits** (scores over the vocabulary) so you can pick the next token ID via `argMax` or sampling and decode it back to text.
+- **Image & Segmentation (TFLite, LiteRT, ExecuTorch):** Output **segmentation masks** (e.g., `[1, 256, 256, numClasses]`) or bounding boxes (e.g., `[1, 25, 4]`).
+
+### Where?
+
+Every inference needs a container for each output tensor:
+- Use **`.output()`** when you want EdgeRt to auto-allocate correctly sized typed arrays from the model's output tensor metadata—zero boilerplate.
+- Use **`.output(container)`** when you want to pre-allocate and reuse your own nested or flat arrays across frames (for example, to avoid extra allocations in live camera detection).
+
+### How?
+
+#### Option A: Auto-allocate (works identically on all 4 engines)
+
+```kotlin
+val result = EdgeRt
+    .load("files/efficientdet-lite2.tflite")
+    .input(inputBuffer)
+    .output()
+    .run()
+
+val predictions = result.floatArray(0)
+val shape = result.shapeOf(0)
+```
+
+#### Option B: Custom pre-allocated containers
+
+```kotlin
+// Single output container matching [1, 25, 4]
+val modelOutput = Array(1) { Array(25) { FloatArray(4) } }
+
+EdgeRt
+    .load("files/efficientdet-lite2.tflite")
+    .input(inputBuffer)
+    .output(modelOutput)
+    .run()
+
+// Multiple outputs (e.g., ExecuTorch UltraNet with scores + boxes)
+val scores = FloatArray(4420 * 2)
+val boxes = FloatArray(4420 * 4)
+
+EdgeRt
+    .load("files/ultranet.pt")
+    .runtime(RuntimeType.EXECUTORCH)
+    .input(inputBuffer)
+    .output(scores, boxes)
+    .run()
+```
+
 > [!TIP]
-> **Reshaping Output:** Some models (like YOLO) may output data in a layout that’s difficult to process directly (e.g., `[1, 40, 8400]`). You can use `ReshapePostProcessing` from the **`postprocessing`** module to easily transpose axes (e.g., to `[1, 8400, 40]`) for easier iteration.
+> You can inspect every output tensor's shape in [Netron](https://netron.app/) or via `runner.getOutputTensor(index).shape`. For SKaiNET, `.output()` automatically creates the right `FloatArray` / typed array size from the ONNX graph's output metadata.
 
+---
 
+## Running Inference & Reusing Models (`.run()` & `.build()`)
 
-### Step 5 - Running the model:
+### What?
 
-[`EdgeRt.run()`](https://github.com/shadmanadman/kflite-sample/blob/8cb1175576a2b3dcf7bd30d400528c5a38e92714/composeApp/src/commonMain/kotlin/org/kmp/playground/kflite/sample/RunModelWithInputImageExample.kt#L51) performs inference on the model. You feed it the inputs and provide a container for
-outputs, and it returns predictions, detections, or classifications depending on your model type.
+`.run()` executes inference and returns an `EdgeRtResult` containing all outputs and their shapes. `.build()` initializes the runtime once and returns a reusable `AutoCloseable` `EdgeRtRunner`.
 
-> [!IMPORTANT]
-> By default we assume the model have multiple inputs and outputs.
+### Where?
 
-- `inputs`: List of input tensors.
-- `outputs`: A map linking output tensor indices to the containers you created earlier.
+- Use the one-shot **`.load(...).input(...).output().run()`** chain for single predictions—EdgeRt automatically closes the temporary interpreter so you never leak memory.
+- Use **`.build()`** for live camera streams, loops, or screens that run the same model repeatedly without paying model-loading overhead on every frame.
 
-If your model supports multiple input/output, add them to the list. The example model supports only one input and one output.
+### How?
 
-``` kotlin
-EdgeRt.run(
-    inputs = listOf(inputImage), // The input made in step 3
-    outputs = mapOf(Pair(0,modelOutputContainer)) // the output prepared in step 4
+#### One-shot inference (auto-closes)
+
+```kotlin
+val result = EdgeRt
+    .load("files/model.tflite")
+    .input(inputBuffer)
+    .output()
+    .run()
+
+val firstOutput = result.floatArray(0)
+```
+
+#### Reusable runner (multiple inferences)
+
+```kotlin
+val runner = EdgeRt
+    .load("files/efficientdet-lite2.tflite")
+    .runtime(RuntimeType.LITERT)
+    .delegate(DelegateType.NNAPI_COREML)
+    .threads(4)
+    .build()
+
+runner.use { model ->
+    val result = model
+        .input(frameBuffer)
+        .output()
+        .run()
+    val detections = result.floatArray(0)
+}
+```
+
+Multiple inputs and outputs work the same way:
+
+```kotlin
+val result = EdgeRt
+    .load("files/multi-io-model.tflite")
+    .input(inputA, inputB)
+    .output(outputA, outputB)
+    .run()
+```
+
+> [!NOTE]
+> The legacy `EdgeRt.init(...)` / `EdgeRt.run(...)` / `EdgeRt.close()` and `EdgeRtClass` methods remain available for backwards compatibility.
+
+---
+
+## Warm-Up & Wake-Up
+
+### What?
+
+Many ML runtimes and hardware delegates initialize heavy math kernels lazily on the **first** inference, causing a slow "cold start".
+- **`.wakeUp()`** triggers lightweight delegate initialization and pre-touches tensors without running full inference.
+- **`.warmUp(iterations, inputProvider)`** runs dry-run inferences to prime execution paths and memory caches.
+
+### Where?
+
+Use `.wakeUp()` when opening a screen before the user starts capturing. Use `.warmUp()` before real-time experiences (like live camera detection) where the very first frame should feel as fast as the hundredth.
+
+### How?
+
+```kotlin
+val runner = EdgeRt
+    .load("files/efficientdet-lite2.tflite")
+    .runtime(RuntimeType.LITERT)
+    .wakeUp()
+    .warmUp(
+        iterations = 5,
+        inputProvider = ImageInputProvider(inputBuffer)
+    )
+    .build()
+```
+
+---
+
+## Reshaping Output
+
+### What?
+
+Reshaping (permuting axes) reorganizes a multi-dimensional output tensor without changing its underlying values—for example, transposing `[1, 84, 8400]` into `[1, 8400, 84]`.
+
+### Where?
+
+Use reshaping when a model (commonly **YOLOv8** and similar detectors) outputs data in a channel-first/transposed layout where iterating over each detection box directly would otherwise be awkward or slow.
+
+### How?
+
+Use `ReshapePostProcessing` from the **`postprocessing`** module:
+
+```kotlin
+val reshaper = ReshapePostProcessing(
+    originalShape = intArrayOf(1, 84, 8400),
+    targetShape = intArrayOf(1, 8400, 84)
 )
+val reshaped = reshaper.permute(rawOutput, intArrayOf(0, 2, 1))
 ```
 
-### Step 6: Close the model:
+---
 
-Once inference is complete, you call `close()` to free up resources and safely release the
-interpreter to avoid memory leaks.
+## Quantization
 
-``` kotlin
-EdgeRt.close()
+### What?
+
+[Quantization](https://huggingface.co/docs/optimum/en/concept_guides/quantization) compresses a model's weights and/or activations from high-precision 32-bit floats (`FP32`) down to smaller formats like `FP16`, `INT8`, or `UINT8`.
+
+### Where?
+
+Quantized models are ideal on mobile and edge devices because they take up less disk space, use less RAM, and run noticeably faster on CPUs and NPUs—at the cost of a small, usually negligible drop in accuracy. Keep in mind:
+- **Quantized models** often expect `UINT8` inputs (`[0, 255]`, `normalize = false`, 1 byte per channel).
+- **Float models** often expect `FLOAT32` inputs (`[0.0, 1.0]`, `normalize = true`, 4 bytes per channel).
+
+### How?
+
+Control quantization and FP16 precision directly in the builder *(supported on TFLite)*:
+
+```kotlin
+val result = EdgeRt
+    .load("files/model.tflite")
+    .runtime(RuntimeType.TFLITE)
+    .allowQuantized(true)
+    .allowFp16(true) // Allow FP16 math for FP32 models if hardware supports it
+    .input(inputBuffer)
+    .output()
+    .run()
 ```
 
-## Normalizing Model Output
+---
 
-Most detection models output is in model scaled coordinates.</br>
-When you resize your image to match the model input, you need to normalize the output data into the original size.</br>
-This normalization is not necessary unless you want to match the original to the model output. For example putting a bounding box on the original image or</br>
-modify the original data based on the model output.
+## Normalization (Bounding-Box Rescaling)
 
-You can use the normalizing extensions from the **`postprocessing`** module to rescale object detection bounding boxes into the original image.
-The `normalizedBox` will be a data class contain the new ordinations.
+### What?
 
-``` kotlin
+Normalization in postprocessing rescales bounding-box coordinates produced in **model input space** (e.g., `448 × 448` or `[0, 1]`) back into the **original image pixel coordinates** (e.g., `1920 × 1080`).
+
+### Where?
+
+You need this whenever you draw detection boxes or crop regions on the original image whose dimensions differ from the resized image you passed into the model.
+
+### How?
+
+Use `Normalization` from the **`postprocessing`** module:
+
+```kotlin
 val normalizedBox = Normalization(
-    originalImageHeight = 1080f, //Original input height
-    originalImageWidth = 2010f, // Original input width
-    modelImagWidth = 448f, //Model input width
-    modelImageHeight = 448f //Model input height
+    originalImageHeight = 1080f,
+    originalImageWidth = 2010f,
+    modelImagWidth = 448f,
+    modelImageHeight = 448f
 ).YOLO(
-    center_x = 20f, //CenterX of Model Output From The Model
-    center_y = 20f,//CenterY of Model Output From The Model
-    width = 100f,  //Width of Model Output From The Model
-    height = 120f //Height of Model Output From The Model
+    center_x = 20f,
+    center_y = 20f,
+    width = 100f,
+    height = 120f
 )
 ```
 
-**Other supported normalizing:**
-
+Other supported formats:
 - `Normalization.pascalVOC(x_min, y_min, x_max, y_max)`
 - `Normalization.coco(x, y, width, height)`
 - `Normalization.yolo(cx, cy, width, height)`
 - `Normalization.tfObjectDetection(top, left, bottom, right)`
 - `Normalization.tfRecordVariant(x_min, y_min, x_max, y_max)`
 
+---
 
-## What's next
+## What's Next
 
-- Support for NLP models
-- Model Warm-up (Cold Start)
+- Support for NLP and Audio preprocessing
 - Support Kotlin/Native
 
-## Licence
+## License
 
 ```
 Copyright (c) 2025 EdgeRt
@@ -315,5 +583,3 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
-
-
