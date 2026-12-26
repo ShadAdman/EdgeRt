@@ -36,13 +36,14 @@ fun main() {
 sealed class NavItem(val title: String, val icon: ImageVector) {
     data object Intro : NavItem("Introduction", Icons.Default.Home)
     data object PreparingInput : NavItem("Preparing Input", Icons.AutoMirrored.Filled.ArrowForward)
+    data object PreparingOutput : NavItem("Preparing Output", Icons.AutoMirrored.Filled.ArrowBack)
     data object TFLite : NavItem("TFLite Runtime", Icons.Default.Settings)
     data object LiteRT : NavItem("LiteRT Runtime", Icons.Default.Bolt)
     data object ExecuTorch : NavItem("ExecuTorch Runtime", Icons.Default.Star)
     data object SKaiNET : NavItem("SKaiNET Runtime", Icons.Default.Memory)
-    data object PreparingOutput : NavItem("Preparing Output", Icons.AutoMirrored.Filled.ArrowBack)
+    data object Quantization : NavItem("Quantization", Icons.Default.Tune)
     data object WarmingUp : NavItem("Warming Up", Icons.Default.Refresh)
-    
+
     sealed class PostProcessing(title: String) : NavItem(title, Icons.Default.Build) {
         data object Reshaping : PostProcessing("Reshaping")
         data object Normalization : PostProcessing("Normalization")
@@ -92,7 +93,7 @@ fun DocApp() {
 fun Sidebar(selectedItem: NavItem, onItemSelected: (NavItem) -> Unit) {
     Column(modifier = Modifier.fillMaxSize().padding(vertical = 24.dp)) {
         Text(
-            "edgert Documentation",
+            "EdgeRt Documentation",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
@@ -109,27 +110,30 @@ fun Sidebar(selectedItem: NavItem, onItemSelected: (NavItem) -> Unit) {
 fun LazySidebarContent(selectedItem: NavItem, onItemSelected: (NavItem) -> Unit) {
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         SidebarItem(NavItem.Intro, selectedItem == NavItem.Intro) { onItemSelected(NavItem.Intro) }
-        
-        SectionLabel("Runtimes")
+
+        SectionLabel("Core Pipeline")
         SidebarItem(NavItem.PreparingInput, selectedItem == NavItem.PreparingInput) { onItemSelected(NavItem.PreparingInput) }
+        SidebarItem(NavItem.PreparingOutput, selectedItem == NavItem.PreparingOutput) { onItemSelected(NavItem.PreparingOutput) }
+        SidebarItem(NavItem.Quantization, selectedItem == NavItem.Quantization) { onItemSelected(NavItem.Quantization) }
+        SidebarItem(NavItem.WarmingUp, selectedItem == NavItem.WarmingUp) { onItemSelected(NavItem.WarmingUp) }
+
+        SectionLabel("Runtimes")
         SidebarItem(NavItem.TFLite, selectedItem == NavItem.TFLite) { onItemSelected(NavItem.TFLite) }
         SidebarItem(NavItem.LiteRT, selectedItem == NavItem.LiteRT) { onItemSelected(NavItem.LiteRT) }
         SidebarItem(NavItem.ExecuTorch, selectedItem == NavItem.ExecuTorch) { onItemSelected(NavItem.ExecuTorch) }
         SidebarItem(NavItem.SKaiNET, selectedItem == NavItem.SKaiNET) { onItemSelected(NavItem.SKaiNET) }
-        SidebarItem(NavItem.PreparingOutput, selectedItem == NavItem.PreparingOutput) { onItemSelected(NavItem.PreparingOutput) }
-        SidebarItem(NavItem.WarmingUp, selectedItem == NavItem.WarmingUp) { onItemSelected(NavItem.WarmingUp) }
-
-        SectionLabel("Postprocessing")
-        SidebarItem(NavItem.PostProcessing.Reshaping, selectedItem == NavItem.PostProcessing.Reshaping, indent = 16) { 
-            onItemSelected(NavItem.PostProcessing.Reshaping) 
-        }
-        SidebarItem(NavItem.PostProcessing.Normalization, selectedItem == NavItem.PostProcessing.Normalization, indent = 16) { 
-            onItemSelected(NavItem.PostProcessing.Normalization) 
-        }
 
         SectionLabel("Preprocessing")
-        SidebarItem(NavItem.PreProcessing.Image, selectedItem == NavItem.PreProcessing.Image, indent = 16) { 
-            onItemSelected(NavItem.PreProcessing.Image) 
+        SidebarItem(NavItem.PreProcessing.Image, selectedItem == NavItem.PreProcessing.Image, indent = 16) {
+            onItemSelected(NavItem.PreProcessing.Image)
+        }
+
+        SectionLabel("Postprocessing")
+        SidebarItem(NavItem.PostProcessing.Reshaping, selectedItem == NavItem.PostProcessing.Reshaping, indent = 16) {
+            onItemSelected(NavItem.PostProcessing.Reshaping)
+        }
+        SidebarItem(NavItem.PostProcessing.Normalization, selectedItem == NavItem.PostProcessing.Normalization, indent = 16) {
+            onItemSelected(NavItem.PostProcessing.Normalization)
         }
     }
 }
@@ -181,60 +185,227 @@ fun ContentArea(item: NavItem) {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         when (item) {
             is NavItem.Intro -> IntroPage()
+
             is NavItem.PreparingInput -> DetailPage(
-                title = "Preparing Input",
-                what = "Machine learning models require data in a specific format (ByteBuffers) rather than raw images. Preparing input involves resizing, color space conversion, and optional normalization.",
-                whenToUse = "Before calling `EdgeRt.run()`, you must transform your raw data (like a Bitmap or ByteArray) into the exact tensor shape and type expected by the model.",
-                howToUse = "Use the `preprocessing` module to convert images to `ByteBuffer`. Ensure dimensions match your model's input tensor:\n\n```kotlin\nval inputImage = bitmap.imageToScaledByteBuffer(\n    inputWidth = 640,\n    inputHeight = 640,\n    inputAllocateSize = 640 * 640 * 3 * 4, // 3 channels, 4 bytes (Float32)\n    normalize = true // Scale pixels to [0, 1]\n)\n\n// Run inference with the prepared buffer\nEdgeRt.run(inputs = listOf(inputImage), ...)\n```"
+                title = "Preparing Input & Sizes",
+                what = "ML models do not accept raw images or arbitrary objects. They expect tensors with a fixed shape and data type—for example, [1, 448, 448, 3] for batch 1, width 448, height 448, and 3 RGB channels.\n\nBuffer byte size formula:\n• Unnormalized (UINT8, 1 byte/channel): batch * width * height * channels * 1\n• Normalized (FLOAT32, 4 bytes/channel): batch * width * height * channels * 4\n\nSetting normalize = true converts pixels from 8-bit integers [0, 255] to 32-bit floats [0.0, 1.0], quadrupling the buffer size.",
+                where = "Before every inference call. Inspect your model's input shape and data type with Netron (https://netron.app/) or directly inside .input { tensor -> ... }.\n\n• TFLite, LiteRT, and ExecuTorch share the same image ByteBuffer flow via the preprocessing module.\n• SKaiNET runs ONNX graphs in pure Kotlin and expects flat typed arrays such as FloatArray sized to the product of the tensor's dimensions.",
+                how = """
+// TFLite, LiteRT, and ExecuTorch (same image ByteBuffer flow)
+val result = EdgeRt
+    .load("files/efficientdet-lite2.tflite")
+    .runtime(RuntimeType.LITERT) // or TFLITE / EXECUTORCH
+    .input { tensor ->
+        val width = tensor.shape[1]
+        val height = tensor.shape[2]
+        val channels = tensor.shape[3]
+        val bytesPerChannel = 1 // use 4 when normalize = true
+        val modelInputSize = width * height * channels * bytesPerChannel
+
+        bitmap.imageToScaledByteBuffer(
+            inputWidth = width,
+            inputHeight = height,
+            inputAllocateSize = modelInputSize,
+            normalize = false
+        )
+    }
+    .output()
+    .run()
+
+// SKaiNET (pure Kotlin FloatArray)
+val skainetResult = EdgeRt
+    .load("files/model.onnx")
+    .runtime(RuntimeType.SKAINET)
+    .input { tensor ->
+        val count = tensor.shape
+            .takeIf { it.isNotEmpty() && it.all { d -> d > 0 } }
+            ?.fold(1) { acc, dim -> acc * dim }
+            ?: 1
+        FloatArray(count)
+    }
+    .output()
+    .run()
+                """.trimIndent()
             )
+
+            is NavItem.PreparingOutput -> DetailPage(
+                title = "Preparing Output & Sizes",
+                what = "Every model writes predictions into one or more output tensors with a fixed shape and data type. For example, shape [1, 25, 4] represents 1 batch of 25 detections, each with 4 box coordinates (x, y, w, h).",
+                where = "Every time you run inference:\n• Call .output() for zero-boilerplate auto-allocation from the model's output tensor metadata (works on all 4 engines, including SKaiNET).\n• Call .output(container) when you want to reuse pre-allocated arrays across frames in live camera pipelines.\n\nInspect output shapes with Netron (https://netron.app/) or runner.getOutputTensor(index).shape.",
+                how = """
+// Option A: Auto-allocate (works identically on all 4 engines)
+val result = EdgeRt
+    .load("files/efficientdet-lite2.tflite")
+    .input(inputBuffer)
+    .output()
+    .run()
+val predictions = result.floatArray(0)
+val shape = result.shapeOf(0)
+
+// Option B: Pre-allocated custom containers
+val outputContainer = Array(1) { Array(25) { FloatArray(4) } }
+EdgeRt
+    .load("files/efficientdet-lite2.tflite")
+    .input(inputBuffer)
+    .output(outputContainer)
+    .run()
+
+// Multiple outputs (e.g., ExecuTorch UltraNet)
+val scores = FloatArray(4420 * 2)
+val boxes = FloatArray(4420 * 4)
+EdgeRt
+    .load("files/ultranet.pt")
+    .runtime(RuntimeType.EXECUTORCH)
+    .input(inputBuffer)
+    .output(scores, boxes)
+    .run()
+                """.trimIndent()
+            )
+
             is NavItem.TFLite -> DetailPage(
                 title = "TFLite Runtime",
-                what = "The TensorFlow Lite (TFLite) runtime is the established standard for running machine learning models on edge devices. It supports a vast library of operators and is highly optimized for mobile CPU and GPU execution.",
-                whenToUse = "Use the TFLite runtime when you need broad compatibility with existing models, or when you require specific hardware acceleration delegates that are mature in the TFLite ecosystem.",
-                howToUse = "Configure the `InterpreterOptions` with `RuntimeType.TFLITE` during initialization:\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.TFLITE)\nEdgeRt.init(modelSource, options)\n```"
+                what = "The classic, battle-tested runtime for TensorFlow Lite (.tflite) models. It offers broad operator compatibility, mature hardware delegates (GPU/NNAPI on Android, Metal/CoreML on iOS), and fine-grained options like allowFp16(), allowQuantized(), and inferencePreference().",
+                where = "Use TFLite when you already have a .tflite model and need full access to legacy delegate, quantization, FP16, or inference preference controls.",
+                how = """
+val result = EdgeRt
+    .load("files/model.tflite")
+    .runtime(RuntimeType.TFLITE)
+    .threads(4)
+    .delegate(DelegateType.NNAPI_COREML)
+    .allowFp16(true)
+    .allowQuantized(true)
+    .input(inputBuffer)
+    .output()
+    .run()
+                """.trimIndent()
             )
+
             is NavItem.LiteRT -> DetailPage(
                 title = "LiteRT Runtime",
-                what = "LiteRT (formerly known as TensorFlow Lite Runtime) is Google's next-generation runtime for AI at the edge. It focuses on reduced binary size and improved performance through a modernized architecture.",
-                whenToUse = "Choose LiteRT for new projects where you want the latest performance improvements and a more streamlined runtime experience on Android and beyond.",
-                howToUse = "Select `RuntimeType.LITERT` in your `InterpreterOptions`:\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.LITERT)\nEdgeRt.init(modelSource, options)\n```"
+                what = "Google's next-generation successor to TensorFlow Lite. It runs the same .tflite models with modern optimizations and active development. Note: on Android, inferencePreference, allowQuantized, and allowFp16 are not customizable in LiteRT.",
+                where = "Choose LiteRT as the default for new projects running .tflite models when you don't need TFLite-only options.",
+                how = """
+val result = EdgeRt
+    .load("files/model.tflite")
+    .runtime(RuntimeType.LITERT)
+    .threads(4)
+    .delegate(DelegateType.NNAPI_COREML)
+    .input(inputBuffer)
+    .output()
+    .run()
+                """.trimIndent()
             )
+
             is NavItem.ExecuTorch -> DetailPage(
                 title = "ExecuTorch Runtime",
-                what = "ExecuTorch is the official on-device runtime for PyTorch. It is designed to provide high-performance and efficient execution of PyTorch models on edge devices including mobile, embedded, and wearables. **Note: PyTorch Mobile is now deprecated and replaced by ExecuTorch.**",
-                whenToUse = "Use ExecuTorch for running PyTorch models natively on mobile devices with optimal performance. It is the recommended path for all new PyTorch-based mobile applications.",
-                howToUse = "To use ExecuTorch, initialize edgert with `RuntimeType.EXECUTORCH` and provide a `.pte` model file. Learn more at [executorch.ai](https://executorch.ai/)\n\nFor converting LLMs to ExecuTorch format, refer to the [Quick Start Guide](https://github.com/pytorch/executorch#quick-start):\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.EXECUTORCH)\nedgert.init(modelSource, options)\n```"
+                what = "Meta's official on-device runtime for PyTorch (.pte) models, replacing the deprecated PyTorch Mobile. Learn more at executorch.ai and convert models via the PyTorch Quick Start Guide.",
+                where = "Use ExecuTorch whenever your model is trained in PyTorch—including modern vision models and LLMs—and exported to .pte format.",
+                how = """
+val result = EdgeRt
+    .load("files/ultranet.pt")
+    .runtime(RuntimeType.EXECUTORCH)
+    .threads(4)
+    .delegate(DelegateType.CPU)
+    .input(inputBuffer)
+    .output()
+    .run()
+                """.trimIndent()
             )
+
             is NavItem.SKaiNET -> DetailPage(
-                title = "SKaiNET Runtime",
-                what = "SKaiNET is a pure Kotlin Multiplatform AI engine and tensor runtime. edgert integrates SKaiNET's ONNX importer and CPU compute graph executor to run `.onnx` models without native C++ runtime wrappers.",
-                whenToUse = "Choose SKaiNET when you want to run ONNX models with a Kotlin-native execution backend on Android, iosArm64, and iosSimulatorArm64. Note: `iosX64` (Intel Simulator) is not supported by SKaiNET artifacts.",
-                howToUse = "Initialize edgert with `RuntimeType.SKAINET` and pass an `.onnx` model source. Learn more at [github.com/SKaiNET-developers/skainet](https://github.com/SKaiNET-developers/skainet):\n\n```kotlin\nval options = InterpreterOptions(runtime = RuntimeType.SKAINET)\nedgert.init(EdgeRtModel.fromResource(\"files/model.onnx\"), options)\n\nval metadata = edgert.getMetadata()\nedgert.run(\n    inputs = listOf(inputFloatArray),\n    outputs = mapOf(0 to outputFloatArray)\n)\nedgert.close()\n```"
+                title = "SKaiNET Runtime — LLMs (Qwen & Gemma)",
+                what = "A pure Kotlin Multiplatform AI engine and tensor runtime built for on-device LLMs such as Qwen and Gemma (plus ONNX, Safetensors, and GGUF workflows) without native C++ runtime wrappers.",
+                where = "Choose SKaiNET for pure Kotlin text/LLM inference on Android, iosArm64, and iosSimulatorArm64. Note: iosX64 (Intel Simulator) is not supported by SKaiNET artifacts.",
+                how = """
+// Load once, run across prompt/token steps
+val llm = EdgeRt
+    .load("files/qwen-2.5.onnx") // or "files/gemma-2b.onnx"
+    .runtime(RuntimeType.SKAINET)
+    .threads(4)
+    .delegate(DelegateType.CPU)
+    .build()
+
+llm.use { model ->
+    val logits = model
+        .input(promptTokenIds)
+        .output()
+        .run()
+        .floatArray(0)
+    // Pick the next token (argmax / sampling) and decode with your tokenizer
+}
+                """.trimIndent()
             )
-            is NavItem.PreparingOutput -> DetailPage(
-                title = "Preparing Output",
-                what = "Model outputs are raw multidimensional arrays. To read results, you must provide a pre-allocated container (like a FloatArray or Nested Array) that perfectly matches the model's output tensor shape.",
-                whenToUse = "Every time you run inference, you need to provide containers for the model to fill with its predictions.",
-                howToUse = "Define a container matching the output shape (e.g., [1, 25, 4] for 25 boxes):\n\n```kotlin\nval outputContainer = Array(1) { \n    Array(25) { FloatArray(4) }\n}\n\nedgert.run(\n    inputs = listOf(inputImage),\n    outputs = mapOf(0 to outputContainer)\n)\n\n// Access detection results\nval firstBox = outputContainer[0][0]\n```"
+
+            is NavItem.Quantization -> DetailPage(
+                title = "Quantization",
+                what = "Quantization compresses a model's weights and/or activations from 32-bit floats (FP32) down to smaller types like FP16, INT8, or UINT8.",
+                where = "Needed on mobile and edge devices to shrink model size, reduce RAM usage, and accelerate CPU/NPU inference with minimal accuracy loss.\n\n• Quantized models often expect UINT8 inputs ([0, 255], normalize = false, 1 byte/channel).\n• Float models often expect FLOAT32 inputs ([0.0, 1.0], normalize = true, 4 bytes/channel).",
+                how = """
+// Control quantization & FP16 precision (supported on TFLite)
+val result = EdgeRt
+    .load("files/model.tflite")
+    .runtime(RuntimeType.TFLITE)
+    .allowQuantized(true)
+    .allowFp16(true)
+    .input(inputBuffer)
+    .output()
+    .run()
+                """.trimIndent()
             )
+
             is NavItem.WarmingUp -> WarmingUpPage()
+
             is NavItem.PostProcessing.Reshaping -> DetailPage(
                 title = "Postprocessing: Reshaping",
-                what = "Reshaping is a utility that allows you to transform the multi-dimensional output arrays of a model into a more convenient shape without changing the data itself. It's primarily used to permute axes (transposing) to match the expected format of subsequent logic.",
-                whenToUse = "Use this when a model (like YOLOv8) outputs tensors in a 'transposed' format (e.g., [1, 84, 8400] instead of [1, 8400, 84]) which makes iterating through detections inefficient.",
-                howToUse = "Use the `ReshapePostProcessing` class to define the transformation and call `permute`:\n\n```kotlin\nval reshaper = ReshapePostProcessing(\n    originalShape = intArrayOf(1, 84, 8400),\n    targetShape = intArrayOf(1, 8400, 84)\n)\nval results = reshaper.permute(rawOutput, intArrayOf(0, 2, 1))\n```"
+                what = "Reshaping (permuting axes) reorganizes a multi-dimensional output tensor without changing its data—for example, transposing [1, 84, 8400] into [1, 8400, 84].",
+                where = "Needed when a model (commonly YOLOv8 and similar detectors) outputs tensors in a transposed/channel-first layout that makes iterating over detections slow or awkward.",
+                how = """
+val reshaper = ReshapePostProcessing(
+    originalShape = intArrayOf(1, 84, 8400),
+    targetShape = intArrayOf(1, 8400, 84)
+)
+val reshaped = reshaper.permute(rawOutput, intArrayOf(0, 2, 1))
+                """.trimIndent()
             )
+
             is NavItem.PostProcessing.Normalization -> DetailPage(
                 title = "Postprocessing: Normalization",
-                what = "Normalization in post-processing refers to the process of rescaling relative bounding box coordinates (often in the range [0, 1]) produced by a model back to the pixel coordinates of the original high-resolution image.",
-                whenToUse = "You need this whenever you want to draw detection results (like boxes or labels) on an image that has different dimensions than the input image used for inference.",
-                howToUse = "Create a `Normalization` instance with the dimensions and use the extension methods for your model type:\n\n```kotlin\nval norm = Normalization(\n    originalImageHeight = 1080f,\n    originalImageWidth = 1920f,\n    modelImageHeight = 640f,\n    modelImageWidth = 640f\n)\n\n// Get original pixel coordinates for a YOLO detection\nval originalBox = norm.YOLO(cx, cy, w, h)\n```"
+                what = "Normalization in postprocessing rescales relative or model-space bounding-box coordinates (e.g., 448×448 or [0, 1]) back to the original image pixel dimensions (e.g., 1920×1080).",
+                where = "Needed whenever you draw detection boxes or crop regions on an original image whose size differs from the resized input image fed into the model.",
+                how = """
+val norm = Normalization(
+    originalImageHeight = 1080f,
+    originalImageWidth = 1920f,
+    modelImageHeight = 640f,
+    modelImageWidth = 640f
+)
+
+// Supported formats: YOLO, pascalVOC, coco, tfObjectDetection, tfRecordVariant
+val originalBox = norm.YOLO(cx, cy, w, h)
+                """.trimIndent()
             )
+
             is NavItem.PreProcessing.Image -> DetailPage(
                 title = "Preprocessing: Image",
-                what = "Image preprocessing involves resizing, cropping, rotating, and converting image pixels into a normalized byte buffer format that a machine learning model can ingest as input.",
-                whenToUse = "Use this before every image-based inference. It ensures the input data matches the model's expected dimensions, color space, and orientation.",
-                howToUse = "You can use the simple shorthand or the flexible `preprocess` DSL for complex pipelines:\n\n```kotlin\n// Shorthand for simple resizing\nval buffer = bitmap.imageToScaledByteBuffer(\n    inputWidth = 640,\n    inputHeight = 640,\n    inputAllocateSize = 640 * 640 * 3 * 4,\n    normalize = true\n)\n\n// DSL for complex pipelines\nval dslBuffer = bitmap.preprocess(allocateSize = 640 * 640 * 3 * 4) {\n    rotate(90f)\n    crop(x = 0, y = 0, width = 300, height = 300)\n    resize(width = 640, height = 640)\n    normalize = true\n}\n```"
+                what = "Image preprocessing resizes, crops, rotates, and converts raw image pixels into a ByteBuffer tensor format matching your model's input expectations.",
+                where = "Use before image-based inference on TFLite, LiteRT, and ExecuTorch. Remember: normalize = true switches the buffer from UINT8 (1 byte/channel) to FLOAT32 (4 bytes/channel).",
+                how = """
+// Simple scaling shorthand
+val buffer = bitmap.imageToScaledByteBuffer(
+    inputWidth = 640,
+    inputHeight = 640,
+    inputAllocateSize = 640 * 640 * 3 * 4,
+    normalize = true
+)
+
+// Flexible DSL for rotate + crop + resize + normalize
+val dslBuffer = bitmap.preprocess(allocateSize = 640 * 640 * 3 * 4) {
+    rotate(90f)
+    crop(x = 0, y = 0, width = 300, height = 300)
+    resize(width = 640, height = 640)
+    normalize = true
+}
+                """.trimIndent()
             )
         }
         Spacer(modifier = Modifier.height(64.dp))
@@ -245,97 +416,158 @@ fun ContentArea(item: NavItem) {
 @Composable
 fun IntroPage() {
     Column {
-        Text("edgert", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+        Text("EdgeRt", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
         Text(
-            "Kotlin Multiplatform ML Runtime",
+            "Load. Input. Output. Run.",
             style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.secondary
+            color = MaterialTheme.colorScheme.secondary,
+            fontWeight = FontWeight.Bold
         )
-        
-        Spacer(modifier = Modifier.height(32.dp))
-        
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Featured LLM spotlight card
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Text(
+                    "ON-DEVICE LLMs — QWEN & GEMMA (SKaiNET)",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Run Qwen and Gemma locally in pure Kotlin Multiplatform alongside Image & Segmentation models (TFLite, LiteRT, ExecuTorch) — all with one 4-call builder API.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        DetailSection(
+            header = "The 4-Call Builder API",
+            content = """
+val result = EdgeRt
+    .load("files/qwen-2.5.onnx") // or "files/segmentation.tflite"
+    .input(inputData)
+    .output()
+    .run()
+            """.trimIndent(),
+            isCode = true
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         Card(
-            modifier = Modifier.fillMaxWidth().height(400.dp),
+            modifier = Modifier.fillMaxWidth().height(360.dp),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color.DarkGray)
         ) {
             Image(
                 painter = painterResource(Res.drawable.edgert),
-                contentDescription = "edgert Poster",
+                contentDescription = "EdgeRt Poster",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit
             )
         }
-        
+
         Spacer(modifier = Modifier.height(48.dp))
-        
-        SectionHeader("About")
-        Text(
-            "`edgert` runs ML models (TensorFlow, PyTorch, JAX) on mobile devices using Kotlin Multiplatform. It abstracts platform-specific complexities (JNI on Android, C-API on iOS) behind a unified, high-performance API.",
-            style = MaterialTheme.typography.bodyLarge
+
+        DetailSection(
+            header = "What?",
+            content = "EdgeRt runs two core workloads natively on mobile with Kotlin Multiplatform:\n• LLMs (Text): Qwen & Gemma via SKaiNET (pure Kotlin Multiplatform)\n• Image & Segmentation: vision models via TFLite, LiteRT, and ExecuTorch"
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
-        
+        DetailSection(
+            header = "Where?",
+            content = "Use EdgeRt in Kotlin Multiplatform or Compose Multiplatform apps targeting Android and iOS—especially with composeResources or when combining on-device LLMs (Qwen / Gemma) with image segmentation models in the same app."
+        )
+
+        DetailSection(
+            header = "How?",
+            content = """
+// On-Device LLM (Qwen / Gemma) with SKaiNET
+val llm = EdgeRt
+    .load("files/qwen-2.5.onnx") // or "files/gemma-2b.onnx"
+    .runtime(RuntimeType.SKAINET)
+    .build()
+
+llm.use { model ->
+    val logits = model.input(promptTokenIds).output().run().floatArray(0)
+}
+
+// Image & Segmentation with LiteRT (or TFLITE / EXECUTORCH)
+val mask = EdgeRt
+    .load("files/segmentation.tflite")
+    .runtime(RuntimeType.LITERT)
+    .input(imageBuffer)
+    .output()
+    .run()
+    .floatArray(0)
+            """.trimIndent(),
+            isCode = true
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         SectionHeader("Features")
-        BulletPoint("Native performance with unified KMP API")
-        BulletPoint("No more 16kb issues on Android")
-        BulletPoint("Switch runtimes between TFLite, LiteRT, ExecuTorch and SKaiNET")
+        BulletPoint("Native performance with one unified KMP builder API")
+        BulletPoint("No more 16kb page-size issues on Android")
+        BulletPoint("Switch between TFLite, LiteRT, ExecuTorch, and SKaiNET")
         BulletPoint("Official ExecuTorch support (PyTorch Mobile successor)")
         BulletPoint("Pure Kotlin Multiplatform ONNX execution via SKaiNET")
-        BulletPoint("Built-in Preprocessing (Image scaling/normalization)")
-        BulletPoint("Built-in Postprocessing (Reshaping, Box normalization, NMS)")
-        BulletPoint("Hardware acceleration support (GPU, NNAPI, Metal, CoreML)")
-        
+        BulletPoint("Built-in Preprocessing (image scaling, crop, rotate, normalize)")
+        BulletPoint("Built-in Postprocessing (reshaping, box normalization, NMS)")
+        BulletPoint("Hardware acceleration (GPU, NNAPI, Metal, CoreML)")
+
         Spacer(modifier = Modifier.height(32.dp))
-        
+
         SectionHeader("Installation")
-        DetailSection("Gradle", "implementation(\"io.github.shadadman:edgert:3.4.0\")", isCode = true)
+        DetailSection("Gradle", "implementation(\"io.github.shadadman:edgert-core:\$version\")", isCode = true)
     }
 }
 
 @Composable
-fun DetailPage(title: String, what: String, whenToUse: String, howToUse: String) {
+fun DetailPage(title: String, what: String, where: String, how: String) {
     Column {
         Text(title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(48.dp))
+        Spacer(modifier = Modifier.height(40.dp))
 
-        DetailSection("What is this?", what)
-        DetailSection("When you need this?", whenToUse)
-        DetailSection("How to use it?", howToUse, isCode = true)
+        DetailSection("What?", what)
+        DetailSection("Where?", where)
+        DetailSection("How?", how, isCode = true)
     }
 }
 
 @Composable
 fun WarmingUpPage() {
-    Column {
-        Text("Warming up engine", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Text(
-            "Warming up your model is crucial for a smooth user experience. Many runtimes and hardware delegates use 'lazy loading', meaning they only initialize complex math kernels when the first inference actually happens. This leads to a 'cold start' where the first prediction takes significantly longer than subsequent ones.",
-            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp)
-        )
-
-        Spacer(modifier = Modifier.height(40.dp))
-
-        DetailSection(
-            header = "1. Wake Up",
-            content = "A lightweight preparation that triggers delegate initialization and pre-touches tensors without necessarily running full math operations. Use this to prepare the engine when the user enters a screen, but before they hit 'start'.\n\n```kotlin\nedgert.wakeUp() \n```",
-            isCode = true
-        )
-
-        DetailSection(
-            header = "2. Warm Up",
-            content = "Performs full 'dry runs' of the model using dummy data. This ensures all execution paths and memory caches are fully primed. It increases the 'first impression' of your app by ensuring the very first real inference is as fast as the hundredth.\n\n```kotlin\nval config = WarmUpConfig(iterations = 5)\nedgert.warmUp(config)\n```",
-            isCode = true
-        )
-    }
+    DetailPage(
+        title = "Warming Up & Wake-Up",
+        what = "Many runtimes and hardware delegates initialize heavy math kernels lazily on the first inference, causing a slow 'cold start'.\n\n• wakeUp() triggers lightweight delegate initialization and pre-touches tensors without running full inference.\n• warmUp() runs dry-run inferences to prime execution paths and memory caches.",
+        where = "Use wakeUp() when entering a screen before the user triggers inference. Use warmUp() before real-time pipelines (like live camera detection) so the very first frame is as fast as the hundredth.",
+        how = """
+val runner = EdgeRt
+    .load("files/efficientdet-lite2.tflite")
+    .runtime(RuntimeType.LITERT)
+    .wakeUp()
+    .warmUp(
+        iterations = 5,
+        inputProvider = ImageInputProvider(inputBuffer)
+    )
+    .build()
+        """.trimIndent()
+    )
 }
 
 @Composable
 fun DetailSection(header: String, content: String, isCode: Boolean = false) {
-    Column(modifier = Modifier.padding(bottom = 40.dp)) {
+    Column(modifier = Modifier.padding(bottom = 36.dp)) {
         Text(
             header,
             style = MaterialTheme.typography.titleLarge,
@@ -362,7 +594,7 @@ fun DetailSection(header: String, content: String, isCode: Boolean = false) {
             Text(
                 content,
                 style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
             )
         }
     }
@@ -383,6 +615,6 @@ fun SectionHeader(text: String) {
 fun BulletPoint(text: String) {
     Row(modifier = Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
         Text("•", modifier = Modifier.padding(end = 12.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f))
     }
 }
