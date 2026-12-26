@@ -16,6 +16,15 @@ class EdgeRtClass {
     val isInitialized: Boolean
         get() = interpreter != null
 
+    fun load(resourcePath: String): EdgeRtBuilder =
+        EdgeRtBuilder(EdgeRtModel.fromResource(resourcePath))
+
+    fun load(modelSource: ModelSource): EdgeRtBuilder =
+        EdgeRtBuilder(modelSource)
+
+    fun load(modelBytes: ByteArray): EdgeRtBuilder =
+        EdgeRtBuilder(EdgeRtModel.fromBytes(modelBytes))
+
     fun init(model: ByteArray, options: InterpreterOptions = InterpreterOptions()) {
         init(EdgeRtModel.fromBytes(model), options)
     }
