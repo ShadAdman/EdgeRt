@@ -441,7 +441,7 @@ fun IntroPage() {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Run Qwen and Gemma locally in pure Kotlin Multiplatform alongside Image & Segmentation models (TFLite, LiteRT, ExecuTorch) — all with one 4-call builder API.",
+                    "Run Qwen and Gemma locally in pure Kotlin Multiplatform alongside Detection & Segmentation models (TFLite, LiteRT, ExecuTorch) — all with one 4-call builder API.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
                 )
@@ -481,12 +481,12 @@ val result = EdgeRt
 
         DetailSection(
             header = "What?",
-            content = "EdgeRt runs two core workloads natively on mobile with Kotlin Multiplatform:\n• LLMs (Text): Qwen & Gemma via SKaiNET (pure Kotlin Multiplatform)\n• Image & Segmentation: vision models via TFLite, LiteRT, and ExecuTorch"
+            content = "EdgeRt runs two core workloads natively on mobile with Kotlin Multiplatform:\n• LLMs (Text): Qwen & Gemma via SKaiNET (pure Kotlin Multiplatform)\n• Detection & Segmentation: vision models via TFLite, LiteRT, and ExecuTorch"
         )
 
         DetailSection(
             header = "Where?",
-            content = "Use EdgeRt in Kotlin Multiplatform or Compose Multiplatform apps targeting Android and iOS—especially with composeResources or when combining on-device LLMs (Qwen / Gemma) with image segmentation models in the same app."
+            content = "Use EdgeRt in Kotlin Multiplatform or Compose Multiplatform apps targeting Android and iOS—especially with composeResources or when combining on-device LLMs (Qwen / Gemma) with detection & segmentation models in the same app."
         )
 
         DetailSection(
@@ -502,7 +502,7 @@ llm.use { model ->
     val logits = model.input(promptTokenIds).output().run().floatArray(0)
 }
 
-// Image & Segmentation with LiteRT (or TFLITE / EXECUTORCH)
+// Detection & Segmentation with LiteRT (or TFLITE / EXECUTORCH)
 val mask = EdgeRt
     .load("files/segmentation.tflite")
     .runtime(RuntimeType.LITERT)

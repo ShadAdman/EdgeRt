@@ -32,7 +32,7 @@ EdgeRt is built around the two workloads mobile developers ship most:
 | Workload | Models | Engine(s) |
 | --- | --- | --- |
 | **On-Device LLMs (Text)** | **Qwen, Gemma** *(and other open-weight LLMs)* | **SKaiNET** *(pure Kotlin Multiplatform)* |
-| **Image & Segmentation** | Segmentation & vision models (`.tflite`, `.pte`) | **TFLite**, **LiteRT**, **ExecuTorch** |
+| **Detection & Segmentation** | Detection & segmentation models (`.tflite`, `.pte`) | **TFLite**, **LiteRT**, **ExecuTorch** |
 
 ### **On-Device LLMs (Text) — Qwen & Gemma with SKaiNET**
 
@@ -60,9 +60,9 @@ llm.use { model ->
 > [!TIP]
 > **SKaiNET** supports pure Kotlin Multiplatform execution on Android, `iosArm64`, and `iosSimulatorArm64` (`iosX64` is not supported). Place your exported **Qwen** or **Gemma** model under `composeResources/files/` and feed tokenized input IDs (`LongArray`) or embeddings (`FloatArray`).
 
-### Image & Segmentation — TFLite, LiteRT & ExecuTorch
+### Detection & Segmentation — TFLite, LiteRT & ExecuTorch
 
-Run segmentation and vision models using the exact same 4-call builder flow:
+Run detection and segmentation models using the exact same 4-call builder flow:
 
 ```kotlin
 val result = EdgeRt
@@ -81,18 +81,18 @@ val mask = result.floatArray(0)
 
 ### What?
 
-`EdgeRt` runs **on-device LLMs (Qwen, Gemma)** and **image segmentation / vision models** natively on mobile devices with Kotlin Multiplatform. It abstracts platform differences (JNI on Android, C/ObjC/Swift on iOS) behind one unified builder API without sacrificing native performance.
+`EdgeRt` runs **on-device LLMs (Qwen, Gemma)** and **detection & segmentation models** natively on mobile devices with Kotlin Multiplatform. It abstracts platform differences (JNI on Android, C/ObjC/Swift on iOS) behind one unified builder API without sacrificing native performance.
 
 `EdgeRt` is split into 3 focused artifacts so you only pull in what you need:
 - **`edgert`**: The core runtime, builder API, and model management.
-- **`preprocessing`**: Image preprocessing utilities for segmentation & vision (Text/Audio helpers coming soon).
+- **`preprocessing`**: Image preprocessing utilities for detection & segmentation (Text/Audio helpers coming soon).
 - **`postprocessing`**: Output reshaping, bounding-box/mask normalization, COCO helpers, and NMS.
 
 ### Where?
 
 Use `EdgeRt` in any Kotlin Multiplatform or Compose Multiplatform project targeting Android and iOS when you want to run:
 - **Text / LLM inference** (**Qwen**, **Gemma**) via **SKaiNET**
-- **Image / Segmentation inference** via **TFLite**, **LiteRT**, or **ExecuTorch**
+- **Detection & Segmentation inference** via **TFLite**, **LiteRT**, or **ExecuTorch**
 
 —all side by side with `composeResources` and one consistent API.
 
@@ -103,7 +103,7 @@ Start with the 4-call builder API for one-shot inference, or call `.build()` to 
 - Works with Compose Multiplatform `composeResources`
 - No more 16kb page-size issues on Android
 - **Featured: Pure Kotlin Multiplatform LLMs (Qwen / Gemma) via SKaiNET** ([SKaiNET-developers/skainet](https://github.com/SKaiNET-developers/skainet)) on Android, `iosArm64`, and `iosSimulatorArm64` (`iosX64` is not supported)
-- **Image & Segmentation** across **TFLite**, **LiteRT**, and **ExecuTorch** (PyTorch Mobile successor — [Export PyTorch / LLMs to `.pte`](https://github.com/pytorch/executorch#quick-start))
+- **Detection & Segmentation** across **TFLite**, **LiteRT**, and **ExecuTorch** (PyTorch Mobile successor — [Export PyTorch / LLMs to `.pte`](https://github.com/pytorch/executorch#quick-start))
 - Built-in output reshaping, normalization (`YOLO`, `COCO`, `PascalVOC`, `TF`), and NMS via `postprocessing`
 - Built-in image preprocessing via `preprocessing`
 - Hardware acceleration (`.delegate(...)`): GPU and NNAPI on Android, Metal and CoreML on iOS
@@ -128,18 +128,18 @@ EdgeRt supports four native inference engines behind the same builder API:
 | Engine | Primary Workload | Model Format(s) | What It's For |
 | --- | --- | --- | --- |
 | **SKaiNET** *(Featured for LLMs)* | **LLMs / Text (Qwen, Gemma)** | `.safetensors`, `.gguf` *(and `.onnx`)* | A **pure Kotlin Multiplatform** AI engine and tensor runtime. Built to run **Qwen**, **Gemma**, and other quantized open-weight LLMs directly inside KMP without native C++ runtime wrappers. |
-| **TFLite** | **Image / Segmentation** | `.tflite` | The classic, battle-tested runtime for **TensorFlow Lite** vision and segmentation models. Broad compatibility, mature delegates (GPU/NNAPI on Android, Metal/CoreML on iOS), and fine-grained options (`.allowFp16()`, `.allowQuantized()`, `.inferencePreference()`). |
-| **LiteRT** | **Image / Segmentation** | `.tflite` | Google's **next-generation successor to TensorFlow Lite**. Runs the same `.tflite` segmentation/vision models with modern optimizations—a great default for new Android projects. |
-| **ExecuTorch** | **Image / Segmentation** | `.pte` (PyTorch) | Meta's **official on-device runtime for PyTorch** (replacing deprecated PyTorch Mobile). Run PyTorch segmentation and vision models natively with `.pte`. |
+| **TFLite** | **Detection & Segmentation** | `.tflite` | The classic, battle-tested runtime for **TensorFlow Lite** detection and segmentation models. Broad compatibility, mature delegates (GPU/NNAPI on Android, Metal/CoreML on iOS), and fine-grained options (`.allowFp16()`, `.allowQuantized()`, `.inferencePreference()`). |
+| **LiteRT** | **Detection & Segmentation** | `.tflite` | Google's **next-generation successor to TensorFlow Lite**. Runs the same `.tflite` detection & segmentation models with modern optimizations—a great default for new Android projects. |
+| **ExecuTorch** | **Detection & Segmentation** | `.pte` (PyTorch) | Meta's **official on-device runtime for PyTorch** (replacing deprecated PyTorch Mobile). Run PyTorch detection & segmentation models natively with `.pte`. |
 
 ### Where?
 
 There is no single universal AI model format—different ecosystems export models differently, and each engine runs its own format natively and efficiently:
 - **LLMs (Qwen, Gemma — `.onnx` / `.safetensors` / `.gguf`)** → **SKaiNET**
-- **Image / Segmentation (`.tflite`)** → **TFLite** or **LiteRT**
-- **Image / Segmentation (`.pte`)** → **ExecuTorch**
+- **Detection & Segmentation (`.tflite`)** → **TFLite** or **LiteRT**
+- **Detection & Segmentation (`.pte`)** → **ExecuTorch**
 
-You can run an on-device **Qwen/Gemma LLM** and an **image segmentation model** side by side in the same KMP app through one API.
+You can run an on-device **Qwen/Gemma LLM** and a **detection & segmentation model** side by side in the same KMP app through one API.
 
 ### How?
 
@@ -154,7 +154,7 @@ val llmResult = EdgeRt
     .output()
     .run()
 
-// Image / Segmentation with LiteRT (or TFLITE / EXECUTORCH)
+// Detection & Segmentation with LiteRT (or TFLITE / EXECUTORCH)
 val segResult = EdgeRt
     .load("files/segmentation.tflite")
     .runtime(RuntimeType.LITERT)
@@ -270,7 +270,7 @@ You need input preparation before every inference call. Use [Netron](https://net
 
 ### How?
 
-#### TFLite, LiteRT, and ExecuTorch *(Image & Segmentation — same `ByteBuffer` flow)*
+#### TFLite, LiteRT, and ExecuTorch *(Detection & Segmentation — same `ByteBuffer` flow)*
 
 These three engines share the same image preprocessing workflow using the **`preprocessing`** module. Pass a prepared buffer directly, or use a lambda to read the model's `tensor.shape` automatically:
 
@@ -333,7 +333,7 @@ val result = EdgeRt
 
 Every ML model writes its predictions into one or more output tensors with a specific shape and data type:
 - **LLMs (Qwen, Gemma via SKaiNET):** Output **logits** (scores over the vocabulary) so you can pick the next token ID via `argMax` or sampling and decode it back to text.
-- **Image & Segmentation (TFLite, LiteRT, ExecuTorch):** Output **segmentation masks** (e.g., `[1, 256, 256, numClasses]`) or bounding boxes (e.g., `[1, 25, 4]`).
+- **Detection & Segmentation (TFLite, LiteRT, ExecuTorch):** Output **segmentation masks** (e.g., `[1, 256, 256, numClasses]`) or bounding boxes (e.g., `[1, 25, 4]`).
 
 ### Where?
 
