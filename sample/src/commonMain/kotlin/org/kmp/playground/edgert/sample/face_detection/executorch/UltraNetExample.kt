@@ -1,37 +1,34 @@
 package org.kmp.playground.edgert.sample.face_detection.executorch
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import edgertlib.sample.generated.resources.Res
 import edgertlib.sample.generated.resources.largest_selfie
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.imageResource
-import org.kmp.playground.edgert.edgert.*
-import org.kmp.playground.edgert.interpreter.*
-import org.kmp.playground.edgert.model.*
-import org.kmp.playground.edgert.delegation.*
-import org.kmp.playground.edgert.preprocessing.image.*
+import org.kmp.playground.edgert.delegation.DelegateType
+import org.kmp.playground.edgert.edgert.EdgeRt
+import org.kmp.playground.edgert.interpreter.RuntimeType
+import org.kmp.playground.edgert.model.EdgeRtModel
+import org.kmp.playground.edgert.preprocessing.image.imageToScaledByteBuffer
+import org.kmp.playground.edgert.sample.download.SampleModels
+import org.kmp.playground.edgert.sample.download.downloadModelToFile
 
 /**
  * UltraNet Face Detection Example using PyTorch (ExecuTorch) runtime.
- * UltraNet usually expects 320x240 RGB input.
+ * Downloads the model on demand instead of bundling it inside the repository.
  */
 @Composable
-fun UltraNetPyTorchSample() {
-    val scope = rememberCoroutineScope()
+fun UltraNetPyTorchSample(
+    modelUrl: String = SampleModels.ULTRANET_URL
+) {
     val inputImage = imageResource(Res.drawable.largest_selfie)
     val inputWidth = 320
     val inputHeight = 240
-    
-    scope.launch {
-        // Initialize EdgeRt with PyTorch runtime
-        EdgeRt.init(
-            modelSource = EdgeRtModel.fromResource("composeResources/edgertlib.sample.generated.resources/files/ultranet.pt"),
-            options = InterpreterOptions(
-                runtime = RuntimeType.EXECUTORCH,
-                numThreads = 4,
-                delegateType = DelegateType.CPU
-            )
+
+    LaunchedEffect(modelUrl) {
+        val modelPath = downloadModelToFile(
+            url = modelUrl,
+            fileName = SampleModels.ULTRANET_FILE
         )
 
         // UltraNet (UltraFace variant) output shapes for 320x240:
@@ -41,30 +38,26 @@ fun UltraNetPyTorchSample() {
         val scores = FloatArray(numAnchors * 2)
         val boxes = FloatArray(numAnchors * 4)
 
-        // Prepare input buffer (NHWC float32)
-        // Note: Standard UltraNet might expect NCHW. If the model fails or produces poor results, 
-        // a transpose to NCHW might be required in preprocessing.
         val modelInputSize = 3 * inputWidth * inputHeight * 4 // 3 channels * float32
 
-        EdgeRt.run(
-            inputs = listOf(
+        EdgeRt
+            .load(EdgeRtModel.fromFile(modelPath))
+            .runtime(RuntimeType.EXECUTORCH)
+            .threads(4)
+            .delegate(DelegateType.CPU)
+            .input(
                 inputImage.imageToScaledByteBuffer(
                     inputWidth = inputWidth,
                     inputHeight = inputHeight,
                     inputAllocateSize = modelInputSize,
                     normalize = true
                 )
-            ),
-            outputs = mapOf(
-                0 to scores,
-                1 to boxes
             )
-        )
-        
+            .output(scores, boxes)
+            .run()
+
         println("UltraNet (PyTorch) execution completed.")
         println("Sample scores: ${scores.take(5).joinToString()}")
         println("Sample boxes: ${boxes.take(4).joinToString()}")
-
-        EdgeRt.close()
     }
 }
